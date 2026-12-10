@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MesPlatform.API.Filters;
+using MesPlatform.API.Hubs;
 using MesPlatform.API.Middleware;
 using MesPlatform.API.Services;
 using MesPlatform.Application;
@@ -28,6 +29,13 @@ builder.Host.UseSerilog((context, services, configuration) =>
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<IRealtimeNotificationService, SignalRNotificationService>();
+builder.Services
+    .AddSignalR()
+    .AddJsonProtocol(opt =>
+    {
+        opt.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -201,6 +209,7 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 });
 
 app.MapControllers();
+app.MapHub<FactoryHub>("/hubs/factory");
 
 app.Run();
 

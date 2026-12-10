@@ -11,11 +11,16 @@ public class MachineService : IMachineService
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserService _currentUser;
+    private readonly IMachineStateCache _cache;
 
-    public MachineService(IApplicationDbContext context, ICurrentUserService currentUser)
+    public MachineService(
+        IApplicationDbContext context,
+        ICurrentUserService currentUser,
+        IMachineStateCache cache)
     {
         _context = context;
         _currentUser = currentUser;
+        _cache = cache;
     }
 
     public async Task<IReadOnlyList<MachineDto>> GetAllAsync(
@@ -150,7 +155,31 @@ public class MachineService : IMachineService
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        return await GetByIdAsync(machine.Id, cancellationToken);
+        var updatedDto = await GetByIdAsync(machine.Id, cancellationToken);
+
+        if (!machine.IsActive)
+        {
+            _cache.Remove(machine.Id);
+        }
+        else if (_cache.Get(machine.Id) is { } cached)
+        {
+            _cache.Set(cached with
+            {
+                MachineCode = updatedDto.Code,
+                MachineName = updatedDto.Name,
+                MachineType = updatedDto.MachineType,
+                ProductionLineId = updatedDto.ProductionLineId,
+                ProductionLineName = updatedDto.ProductionLineName,
+                PlantId = updatedDto.PlantId,
+                PlantName = updatedDto.PlantName,
+                IdealCycleTimeSeconds = updatedDto.IdealCycleTimeSeconds,
+                MaxTemperatureThreshold = updatedDto.MaxTemperatureThreshold,
+                MinSpeedThreshold = updatedDto.MinSpeedThreshold,
+                Status = updatedDto.Status
+            });
+        }
+
+        return updatedDto;
     }
 
     public async Task<MachineDto> UpdateStatusAsync(int id, UpdateMachineStatusRequest request, CancellationToken cancellationToken = default)
@@ -169,6 +198,15 @@ public class MachineService : IMachineService
         machine.UpdatedAtUtc = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (_cache.Get(machine.Id) is { } cached)
+        {
+            _cache.Set(cached with
+            {
+                Status = machine.Status,
+                LastUpdatedUtc = DateTime.UtcNow
+            });
+        }
 
         return await GetByIdAsync(machine.Id, cancellationToken);
     }
@@ -191,6 +229,8 @@ public class MachineService : IMachineService
         machine.UpdatedAtUtc = DateTime.UtcNow;
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        _cache.Remove(id);
     }
 
     private static MachineDto MapToDto(Machine machine)

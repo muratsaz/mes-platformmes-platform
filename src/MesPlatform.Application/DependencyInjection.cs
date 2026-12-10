@@ -20,6 +20,10 @@ public static class DependencyInjection
         services.AddScoped<IShiftService, ShiftService>();
         services.AddScoped<IDowntimeReasonService, DowntimeReasonService>();
         services.AddScoped<IWorkOrderService, WorkOrderService>();
+        services.AddScoped<ITelemetryService, TelemetryService>();
+        services.AddScoped<IDowntimeService, DowntimeService>();
+        services.AddScoped<IAlertService, AlertService>();
+        services.AddScoped<IOeeService, OeeService>();
 
         return services;
     }
