@@ -3,6 +3,7 @@ using MesPlatform.Application.Common.Models;
 using MesPlatform.Infrastructure.Caching;
 using MesPlatform.Infrastructure.Persistence;
 using MesPlatform.Infrastructure.Security;
+using MesPlatform.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddSingleton<IMachineStateCache, InMemoryMachineStateCache>();
         services.AddSingleton<ISimulatorCommandQueue, InMemorySimulatorCommandQueue>();
+        services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
 
         return services;
     }

@@ -1,4 +1,5 @@
 using MesPlatform.Domain.Entities;
+using MesPlatform.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -29,6 +30,11 @@ public class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
             .HasMaxLength(200);
 
         builder.HasIndex(x => new { x.MachineId, x.Status });
+
+        builder.HasIndex(w => w.MachineId)
+            .HasDatabaseName("UX_WorkOrders_MachineId_InProgress")
+            .IsUnique()
+            .HasFilter($"[Status] = {(int)WorkOrderStatus.InProgress} AND [IsDeleted] = 0");
 
         builder.HasOne(x => x.Machine)
             .WithMany(x => x.WorkOrders)

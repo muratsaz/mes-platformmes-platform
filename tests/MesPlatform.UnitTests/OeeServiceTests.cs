@@ -82,7 +82,7 @@ public class OeeServiceTests
 
         await context.SaveChangesAsync();
 
-        var service = new OeeService(context, FakeCurrentUserService.Admin(seed.AdminUser.Id));
+        var service = new OeeService(context, FakeCurrentUserService.Admin(seed.AdminUser.Id), new FakeDateTimeProvider());
         var report = await service.GetMachineOeeAsync(seed.Machine1.Id, fromUtc, toUtc);
 
         // Total window = 7200s
@@ -113,7 +113,7 @@ public class OeeServiceTests
         var seed = await TestHelpers.SeedBasicFactoryAsync(context, includeSecondLine: true);
 
         var line1Operator = FakeCurrentUserService.Operator(seed.OperatorUser.Id, seed.Line1.Id);
-        var service = new OeeService(context, line1Operator);
+        var service = new OeeService(context, line1Operator, new FakeDateTimeProvider());
 
         var fromUtc = new DateTime(2026, 6, 15, 8, 0, 0, DateTimeKind.Utc);
         var toUtc = new DateTime(2026, 6, 15, 16, 0, 0, DateTimeKind.Utc);

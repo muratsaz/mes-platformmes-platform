@@ -625,6 +625,11 @@ namespace MesPlatform.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MachineId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_WorkOrders_MachineId_InProgress")
+                        .HasFilter("[Status] = 2 AND [IsDeleted] = 0");
+
                     b.HasIndex("OrderNumber")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");

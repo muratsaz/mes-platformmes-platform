@@ -14,6 +14,8 @@ public interface IAlertService
         DateTime timestampUtc,
         CancellationToken ct = default);
 
+    Task<IReadOnlyList<AlertDto>> EvaluateExtendedDowntimesAsync(CancellationToken ct = default);
+
     Task<IReadOnlyList<AlertDto>> GetAllAsync(
         int? machineId = null,
         AlertSeverity? severity = null,

@@ -11,13 +11,19 @@ public class DowntimeService : IDowntimeService
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserService _currentUser;
+    private readonly IDateTimeProvider _dateTime;
+    private readonly IRealtimeNotificationService _realtime;
 
     public DowntimeService(
         IApplicationDbContext context,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        IDateTimeProvider dateTime,
+        IRealtimeNotificationService realtime)
     {
         _context = context;
         _currentUser = currentUser;
+        _dateTime = dateTime;
+        _realtime = realtime;
     }
 
     public async Task<DowntimeEvent?> ProcessStatusTransitionAsync(
@@ -53,6 +59,8 @@ public class DowntimeService : IDowntimeService
             _context.DowntimeEvents.Add(downtimeEvent);
             await _context.SaveChangesAsync(ct);
 
+            await BroadcastDowntimeByIdAsync(downtimeEvent.Id, ct);
+
             return downtimeEvent;
         }
 
@@ -68,9 +76,11 @@ public class DowntimeService : IDowntimeService
 
         openDowntime.EndedAtUtc = timestampUtc;
         openDowntime.DurationSeconds = Math.Max(0, (int)(timestampUtc - openDowntime.StartedAtUtc).TotalSeconds);
-        openDowntime.UpdatedAtUtc = DateTime.UtcNow;
+        openDowntime.UpdatedAtUtc = _dateTime.UtcNow;
 
         await _context.SaveChangesAsync(ct);
+        await BroadcastDowntimeByIdAsync(openDowntime.Id, ct);
+
         return openDowntime;
     }
 
@@ -148,7 +158,7 @@ public class DowntimeService : IDowntimeService
             .OrderByDescending(d => d.StartedAtUtc)
             .ToListAsync(ct);
 
-        var nowUtc = DateTime.UtcNow;
+        var nowUtc = _dateTime.UtcNow;
         return events.Select(d => MapToDto(d, nowUtc)).ToList();
     }
 
@@ -166,7 +176,7 @@ public class DowntimeService : IDowntimeService
 
         EnforceOperatorLineAccess(entity.Machine.ProductionLineId);
 
-        return MapToDto(entity, DateTime.UtcNow);
+        return MapToDto(entity, _dateTime.UtcNow);
     }
 
     public async Task<DowntimeEventDto> AssignReasonAsync(
@@ -193,11 +203,42 @@ public class DowntimeService : IDowntimeService
         entity.DowntimeReasonId = request.DowntimeReasonId;
         entity.Notes = request.Notes?.Trim();
         entity.AssignedByUserId = _currentUser.UserId;
-        entity.UpdatedAtUtc = DateTime.UtcNow;
+        entity.UpdatedAtUtc = _dateTime.UtcNow;
 
         await _context.SaveChangesAsync(ct);
 
-        return await GetByIdAsync(id, ct);
+        var updatedDto = await BroadcastDowntimeByIdAsync(id, ct);
+        return updatedDto ?? await GetByIdAsync(id, ct);
+    }
+
+    private async Task<DowntimeEventDto?> BroadcastDowntimeByIdAsync(int id, CancellationToken ct)
+    {
+        var entity = await _context.DowntimeEvents
+            .AsNoTracking()
+            .Include(d => d.Machine)
+                .ThenInclude(m => m.ProductionLine)
+            .Include(d => d.WorkOrder)
+            .Include(d => d.Shift)
+            .Include(d => d.DowntimeReason)
+            .Include(d => d.AssignedByUser)
+            .FirstOrDefaultAsync(d => !d.IsDeleted && d.Id == id, ct);
+
+        if (entity is null)
+        {
+            return null;
+        }
+
+        var dto = MapToDto(entity, _dateTime.UtcNow);
+        var plantId = entity.Machine.ProductionLine?.PlantId ?? 0;
+
+        await _realtime.BroadcastDowntimeEventAsync(
+            dto,
+            dto.MachineId,
+            dto.ProductionLineId,
+            plantId,
+            ct);
+
+        return dto;
     }
 
     private async Task<int?> ResolveShiftIdAsync(DateTime timestampUtc, CancellationToken ct)

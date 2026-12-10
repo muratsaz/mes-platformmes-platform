@@ -3,6 +3,7 @@ using MesPlatform.Application.Common.Interfaces;
 using MesPlatform.Application.DTOs.Oee;
 using MesPlatform.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using DomainOeeCalculator = MesPlatform.Domain.Services.OeeCalculator;
 
 namespace MesPlatform.Application.Services;
 
@@ -12,13 +13,16 @@ public class OeeService : IOeeService
 
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserService _currentUser;
+    private readonly IDateTimeProvider _dateTime;
 
     public OeeService(
         IApplicationDbContext context,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        IDateTimeProvider dateTime)
     {
         _context = context;
         _currentUser = currentUser;
+        _dateTime = dateTime;
     }
 
     public async Task<MachineOeeReportDto> GetMachineOeeAsync(
@@ -97,7 +101,7 @@ public class OeeService : IOeeService
         EnforceOperatorLineAccess(workOrder.Machine.ProductionLineId);
 
         var windowStart = workOrder.ActualStartUtc ?? workOrder.PlannedStartUtc;
-        var windowEnd = workOrder.ActualEndUtc ?? DateTime.UtcNow;
+        var windowEnd = workOrder.ActualEndUtc ?? _dateTime.UtcNow;
         if (windowEnd < windowStart)
         {
             windowEnd = windowStart;
@@ -110,17 +114,16 @@ public class OeeService : IOeeService
             ct);
 
         var totalWindowSeconds = Math.Max(0.0, (windowEnd - windowStart).TotalSeconds);
-        var plannedTimeSeconds = Math.Max(0.0, totalWindowSeconds - plannedDowntimeSeconds);
-        var actualRunTimeSeconds = Math.Max(0.0, plannedTimeSeconds - unplannedDowntimeSeconds);
 
-        var metrics = OeeCalculator.Calculate(
-            plannedTimeSeconds,
-            actualRunTimeSeconds,
+        var domainResult = DomainOeeCalculator.Calculate(
+            totalWindowSeconds,
+            plannedDowntimeSeconds,
+            unplannedDowntimeSeconds,
             workOrder.Machine.IdealCycleTimeSeconds,
             workOrder.ProducedQuantity,
-            workOrder.ScrapQuantity,
-            unplannedDowntimeSeconds,
-            plannedDowntimeSeconds);
+            workOrder.ScrapQuantity);
+
+        var metrics = OeeCalculator.ToDto(domainResult);
 
         var completionPercentage = workOrder.TargetQuantity > 0
             ? Math.Round((decimal)workOrder.ProducedQuantity / workOrder.TargetQuantity * 100m, 2)
@@ -172,7 +175,8 @@ public class OeeService : IOeeService
             productionLineId = assignedLineId;
         }
 
-        var targetDate = date ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var nowUtc = _dateTime.UtcNow;
+        var targetDate = date ?? DateOnly.FromDateTime(nowUtc);
 
         var shifts = await _context.Shifts
             .AsNoTracking()
@@ -204,7 +208,6 @@ public class OeeService : IOeeService
         var machineIds = machines.Select(m => m.Id).ToList();
 
         var results = new List<ShiftOeeBreakdownDto>(shifts.Count);
-        var nowUtc = DateTime.UtcNow;
 
         foreach (var shift in shifts)
         {
@@ -286,17 +289,16 @@ public class OeeService : IOeeService
             ct);
 
         var totalWindowSeconds = Math.Max(0.0, (toUtc - fromUtc).TotalSeconds);
-        var plannedTimeSeconds = Math.Max(0.0, totalWindowSeconds - plannedDowntimeSeconds);
-        var actualRunTimeSeconds = Math.Max(0.0, plannedTimeSeconds - unplannedDowntimeSeconds);
 
-        return OeeCalculator.Calculate(
-            plannedTimeSeconds,
-            actualRunTimeSeconds,
+        var domainResult = DomainOeeCalculator.Calculate(
+            totalWindowSeconds,
+            plannedDowntimeSeconds,
+            unplannedDowntimeSeconds,
             machine.IdealCycleTimeSeconds,
             goodCount,
-            scrapCount,
-            unplannedDowntimeSeconds,
-            plannedDowntimeSeconds);
+            scrapCount);
+
+        return OeeCalculator.ToDto(domainResult);
     }
 
     private async Task<(IReadOnlyList<MachineOeeReportDto> MachineReports, OeeMetricsDto Aggregated)> CalculateMultiMachineOeeAsync(
@@ -362,17 +364,15 @@ public class OeeService : IOeeService
                 (plannedDowntime, unplannedDowntime) = SumClampedDowntimes(machineDowntimes, fromUtc, toUtc);
             }
 
-            var plannedTime = Math.Max(0.0, totalWindowSeconds - plannedDowntime);
-            var actualRunTime = Math.Max(0.0, plannedTime - unplannedDowntime);
-
-            var metrics = OeeCalculator.Calculate(
-                plannedTime,
-                actualRunTime,
+            var domainResult = DomainOeeCalculator.Calculate(
+                totalWindowSeconds,
+                plannedDowntime,
+                unplannedDowntime,
                 machine.IdealCycleTimeSeconds,
                 good,
-                scrap,
-                unplannedDowntime,
-                plannedDowntime);
+                scrap);
+
+            var metrics = OeeCalculator.ToDto(domainResult);
 
             machineReports.Add(new MachineOeeReportDto(
                 machine.Id,
@@ -384,8 +384,8 @@ public class OeeService : IOeeService
                 toUtc,
                 metrics));
 
-            sumPlannedTime += plannedTime;
-            sumActualRunTime += actualRunTime;
+            sumPlannedTime += domainResult.PlannedProductionTimeSeconds;
+            sumActualRunTime += domainResult.OperatingTimeSeconds;
             sumUnplannedDowntime += unplannedDowntime;
             sumPlannedDowntime += plannedDowntime;
             sumGood += good;
@@ -457,9 +457,9 @@ public class OeeService : IOeeService
         return (planned, unplanned);
     }
 
-    private static (DateTime FromUtc, DateTime ToUtc) ResolveWindow(DateTime? fromUtc, DateTime? toUtc)
+    private (DateTime FromUtc, DateTime ToUtc) ResolveWindow(DateTime? fromUtc, DateTime? toUtc)
     {
-        var end = toUtc ?? DateTime.UtcNow;
+        var end = toUtc ?? _dateTime.UtcNow;
         var start = fromUtc ?? end.AddHours(-DefaultWindowHours);
 
         if (start >= end)

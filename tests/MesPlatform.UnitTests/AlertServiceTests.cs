@@ -6,6 +6,7 @@ using MesPlatform.Application.Services;
 using MesPlatform.Domain.Entities;
 using MesPlatform.Domain.Enums;
 using MesPlatform.UnitTests.Helpers;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 
 namespace MesPlatform.UnitTests;
@@ -18,7 +19,8 @@ public class AlertServiceTests
         await using var context = TestHelpers.CreateDbContext();
         var seed = await TestHelpers.SeedBasicFactoryAsync(context);
         var realtimeMock = new Mock<IRealtimeNotificationService>();
-        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id));
+        var dateTime = new FakeDateTimeProvider();
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
 
         // MaxTemperatureThreshold = 80 -> Warning when > 80 and < 88
         var request = new TelemetryIngestRequest(
@@ -33,7 +35,7 @@ public class AlertServiceTests
             seed.Machine1,
             MachineStatus.Running,
             request,
-            DateTime.UtcNow);
+            dateTime.UtcNow);
 
         alerts.Should().ContainSingle();
         alerts[0].AlertType.Should().Be(AlertType.HighTemperature);
@@ -56,7 +58,8 @@ public class AlertServiceTests
         await using var context = TestHelpers.CreateDbContext();
         var seed = await TestHelpers.SeedBasicFactoryAsync(context);
         var realtimeMock = new Mock<IRealtimeNotificationService>();
-        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id));
+        var dateTime = new FakeDateTimeProvider();
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
 
         // MaxTemperatureThreshold = 80 -> Critical when >= 88 (80 * 1.10)
         var request = new TelemetryIngestRequest(
@@ -71,7 +74,7 @@ public class AlertServiceTests
             seed.Machine1,
             MachineStatus.Running,
             request,
-            DateTime.UtcNow);
+            dateTime.UtcNow);
 
         alerts.Should().ContainSingle();
         alerts[0].AlertType.Should().Be(AlertType.HighTemperature);
@@ -93,7 +96,8 @@ public class AlertServiceTests
         await using var context = TestHelpers.CreateDbContext();
         var seed = await TestHelpers.SeedBasicFactoryAsync(context);
         var realtimeMock = new Mock<IRealtimeNotificationService>();
-        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id));
+        var dateTime = new FakeDateTimeProvider();
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
 
         // MinSpeedThreshold = 50 -> LowSpeed when Running and Speed < 50
         var request = new TelemetryIngestRequest(
@@ -108,7 +112,7 @@ public class AlertServiceTests
             seed.Machine1,
             MachineStatus.Running,
             request,
-            DateTime.UtcNow);
+            dateTime.UtcNow);
 
         alerts.Should().ContainSingle();
         alerts[0].AlertType.Should().Be(AlertType.LowSpeed);
@@ -123,7 +127,8 @@ public class AlertServiceTests
         await using var context = TestHelpers.CreateDbContext();
         var seed = await TestHelpers.SeedBasicFactoryAsync(context);
         var realtimeMock = new Mock<IRealtimeNotificationService>();
-        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id));
+        var dateTime = new FakeDateTimeProvider();
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
 
         var request = new TelemetryIngestRequest(
             MachineId: seed.Machine1.Id,
@@ -137,7 +142,7 @@ public class AlertServiceTests
             seed.Machine1,
             previousStatus: status, // Avoid MachineFault transition
             request,
-            DateTime.UtcNow);
+            dateTime.UtcNow);
 
         alerts.Should().NotContain(a => a.AlertType == AlertType.LowSpeed);
     }
@@ -148,7 +153,8 @@ public class AlertServiceTests
         await using var context = TestHelpers.CreateDbContext();
         var seed = await TestHelpers.SeedBasicFactoryAsync(context);
         var realtimeMock = new Mock<IRealtimeNotificationService>();
-        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id));
+        var dateTime = new FakeDateTimeProvider();
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
 
         var request = new TelemetryIngestRequest(
             MachineId: seed.Machine1.Id,
@@ -162,7 +168,7 @@ public class AlertServiceTests
             seed.Machine1,
             MachineStatus.Running,
             request,
-            DateTime.UtcNow);
+            dateTime.UtcNow);
 
         alerts.Should().ContainSingle();
         alerts[0].AlertType.Should().Be(AlertType.MachineFault);
@@ -175,9 +181,10 @@ public class AlertServiceTests
         await using var context = TestHelpers.CreateDbContext();
         var seed = await TestHelpers.SeedBasicFactoryAsync(context);
         var realtimeMock = new Mock<IRealtimeNotificationService>();
-        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id));
+        var dateTime = new FakeDateTimeProvider { UtcNow = new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc) };
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
 
-        var nowUtc = new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
+        var nowUtc = dateTime.UtcNow;
         // Machine1.MaxDowntimeAlertMinutes = 15; open downtime started 20 minutes ago
         context.DowntimeEvents.Add(new DowntimeEvent
         {
@@ -217,7 +224,8 @@ public class AlertServiceTests
         await using var context = TestHelpers.CreateDbContext();
         var seed = await TestHelpers.SeedBasicFactoryAsync(context);
         var realtimeMock = new Mock<IRealtimeNotificationService>();
-        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id));
+        var dateTime = new FakeDateTimeProvider();
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
 
         context.Alerts.Add(new Alert
         {
@@ -242,7 +250,7 @@ public class AlertServiceTests
             seed.Machine1,
             MachineStatus.Running,
             request,
-            DateTime.UtcNow);
+            dateTime.UtcNow);
 
         alerts.Should().BeEmpty();
         realtimeMock.Verify(
@@ -261,7 +269,8 @@ public class AlertServiceTests
         await using var context = TestHelpers.CreateDbContext();
         var seed = await TestHelpers.SeedBasicFactoryAsync(context);
         var realtimeMock = new Mock<IRealtimeNotificationService>();
-        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id));
+        var dateTime = new FakeDateTimeProvider();
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
 
         var alert = new Alert
         {
@@ -279,17 +288,18 @@ public class AlertServiceTests
         var acked = await service.AcknowledgeAsync(alert.Id);
         acked.Status.Should().Be(AlertStatus.Acknowledged);
         acked.AcknowledgedByUserId.Should().Be(seed.AdminUser.Id);
-        acked.AcknowledgedAtUtc.Should().NotBeNull();
+        acked.AcknowledgedAtUtc.Should().Be(dateTime.UtcNow);
 
         // Acknowledged -> Acknowledged (invalid repeat)
         var repeatAck = () => service.AcknowledgeAsync(alert.Id);
         await repeatAck.Should().ThrowAsync<BusinessRuleException>();
 
         // Acknowledged -> Resolved
+        dateTime.UtcNow = dateTime.UtcNow.AddMinutes(5);
         var resolved = await service.ResolveAsync(alert.Id);
         resolved.Status.Should().Be(AlertStatus.Resolved);
         resolved.ResolvedByUserId.Should().Be(seed.AdminUser.Id);
-        resolved.ResolvedAtUtc.Should().NotBeNull();
+        resolved.ResolvedAtUtc.Should().Be(dateTime.UtcNow);
 
         // Resolved -> Acknowledged (invalid)
         var ackAfterResolve = () => service.AcknowledgeAsync(alert.Id);
@@ -306,6 +316,7 @@ public class AlertServiceTests
         await using var context = TestHelpers.CreateDbContext();
         var seed = await TestHelpers.SeedBasicFactoryAsync(context, includeSecondLine: true);
         var realtimeMock = new Mock<IRealtimeNotificationService>();
+        var dateTime = new FakeDateTimeProvider();
 
         var line2Alert = new Alert
         {
@@ -320,10 +331,121 @@ public class AlertServiceTests
         await context.SaveChangesAsync();
 
         var line1Operator = FakeCurrentUserService.Operator(seed.OperatorUser.Id, seed.Line1.Id);
-        var service = new AlertService(context, realtimeMock.Object, line1Operator);
+        var service = new AlertService(context, realtimeMock.Object, line1Operator, dateTime);
 
         var act = () => service.AcknowledgeAsync(line2Alert.Id);
 
         await act.Should().ThrowAsync<ForbiddenException>();
+    }
+
+    [Fact]
+    public async Task EvaluateExtendedDowntimesAsync_UnplannedExceedingThreshold_CreatesCriticalAlertAndBroadcasts()
+    {
+        await using var context = TestHelpers.CreateDbContext();
+        var seed = await TestHelpers.SeedBasicFactoryAsync(context);
+        var realtimeMock = new Mock<IRealtimeNotificationService>();
+        var dateTime = new FakeDateTimeProvider { UtcNow = new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc) };
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
+
+        // Machine1.MaxDowntimeAlertMinutes = 15; open unplanned downtime started 25 minutes ago
+        context.DowntimeEvents.Add(new DowntimeEvent
+        {
+            MachineId = seed.Machine1.Id,
+            DowntimeReasonId = seed.UnplannedReason.Id,
+            StartedAtUtc = dateTime.UtcNow.AddMinutes(-25),
+            EndedAtUtc = null
+        });
+        await context.SaveChangesAsync();
+
+        var created = await service.EvaluateExtendedDowntimesAsync();
+
+        created.Should().ContainSingle();
+        created[0].MachineId.Should().Be(seed.Machine1.Id);
+        created[0].AlertType.Should().Be(AlertType.ExtendedDowntime);
+        created[0].Severity.Should().Be(AlertSeverity.Critical);
+        created[0].Status.Should().Be(AlertStatus.Active);
+        created[0].TriggeredValue.Should().Be(25m);
+        created[0].ThresholdValue.Should().Be(15m);
+
+        realtimeMock.Verify(
+            r => r.BroadcastAlertAsync(
+                It.IsAny<object>(),
+                seed.Machine1.Id,
+                seed.Line1.Id,
+                seed.Plant.Id,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task EvaluateExtendedDowntimesAsync_PlannedDowntimeExceedingThreshold_DoesNotTriggerAlert()
+    {
+        await using var context = TestHelpers.CreateDbContext();
+        var seed = await TestHelpers.SeedBasicFactoryAsync(context);
+        var realtimeMock = new Mock<IRealtimeNotificationService>();
+        var dateTime = new FakeDateTimeProvider { UtcNow = new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc) };
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
+
+        // Machine1.MaxDowntimeAlertMinutes = 15; open PLANNED downtime started 45 minutes ago
+        context.DowntimeEvents.Add(new DowntimeEvent
+        {
+            MachineId = seed.Machine1.Id,
+            DowntimeReasonId = seed.PlannedReason.Id,
+            StartedAtUtc = dateTime.UtcNow.AddMinutes(-45),
+            EndedAtUtc = null
+        });
+        await context.SaveChangesAsync();
+
+        var created = await service.EvaluateExtendedDowntimesAsync();
+
+        created.Should().BeEmpty();
+        (await context.Alerts.CountAsync()).Should().Be(0);
+        realtimeMock.Verify(
+            r => r.BroadcastAlertAsync(
+                It.IsAny<object>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task EvaluateExtendedDowntimesAsync_ExistingActiveExtendedDowntimeAlert_DoesNotCreateDuplicate()
+    {
+        await using var context = TestHelpers.CreateDbContext();
+        var seed = await TestHelpers.SeedBasicFactoryAsync(context);
+        var realtimeMock = new Mock<IRealtimeNotificationService>();
+        var dateTime = new FakeDateTimeProvider { UtcNow = new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc) };
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
+
+        context.DowntimeEvents.Add(new DowntimeEvent
+        {
+            MachineId = seed.Machine1.Id,
+            DowntimeReasonId = null, // unassigned counts as unplanned
+            StartedAtUtc = dateTime.UtcNow.AddMinutes(-30),
+            EndedAtUtc = null
+        });
+        await context.SaveChangesAsync();
+
+        // First evaluation creates the Active ExtendedDowntime alert
+        var firstRun = await service.EvaluateExtendedDowntimesAsync();
+        firstRun.Should().ContainSingle();
+
+        // Re-running 5 minutes later while the Active alert still exists must not create a duplicate
+        dateTime.UtcNow = dateTime.UtcNow.AddMinutes(5);
+        var secondRun = await service.EvaluateExtendedDowntimesAsync();
+
+        secondRun.Should().BeEmpty();
+        (await context.Alerts.CountAsync(a => a.AlertType == AlertType.ExtendedDowntime)).Should().Be(1);
+
+        realtimeMock.Verify(
+            r => r.BroadcastAlertAsync(
+                It.IsAny<object>(),
+                seed.Machine1.Id,
+                seed.Line1.Id,
+                seed.Plant.Id,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 }

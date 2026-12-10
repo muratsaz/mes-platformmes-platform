@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IDowntimeService, DowntimeService>();
         services.AddScoped<IAlertService, AlertService>();
         services.AddScoped<IOeeService, OeeService>();
+        services.AddScoped<IDashboardService, DashboardService>();
 
         return services;
     }

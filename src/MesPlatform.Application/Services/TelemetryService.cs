@@ -18,6 +18,7 @@ public class TelemetryService : ITelemetryService
     private readonly ICurrentUserService _currentUser;
     private readonly IDowntimeService _downtimeService;
     private readonly IAlertService _alertService;
+    private readonly IDateTimeProvider _dateTime;
 
     public TelemetryService(
         IApplicationDbContext context,
@@ -25,7 +26,8 @@ public class TelemetryService : ITelemetryService
         IRealtimeNotificationService realtime,
         ICurrentUserService currentUser,
         IDowntimeService downtimeService,
-        IAlertService alertService)
+        IAlertService alertService,
+        IDateTimeProvider dateTime)
     {
         _context = context;
         _cache = cache;
@@ -33,6 +35,7 @@ public class TelemetryService : ITelemetryService
         _currentUser = currentUser;
         _downtimeService = downtimeService;
         _alertService = alertService;
+        _dateTime = dateTime;
     }
 
     public async Task<MachineLiveStateDto> IngestAsync(
@@ -51,16 +54,17 @@ public class TelemetryService : ITelemetryService
                 cancellationToken);
 
         var oldStatus = machine.Status;
-        var timestampUtc = request.TimestampUtc ?? DateTime.UtcNow;
+        var nowUtc = _dateTime.UtcNow;
+        var timestampUtc = request.TimestampUtc ?? nowUtc;
 
         machine.Status = request.Status;
-        machine.UpdatedAtUtc = DateTime.UtcNow;
+        machine.UpdatedAtUtc = nowUtc;
 
         if (activeWorkOrder is not null && (request.GoodCountDelta > 0 || request.ScrapCountDelta > 0))
         {
             activeWorkOrder.ProducedQuantity += request.GoodCountDelta;
             activeWorkOrder.ScrapQuantity += request.ScrapCountDelta;
-            activeWorkOrder.UpdatedAtUtc = DateTime.UtcNow;
+            activeWorkOrder.UpdatedAtUtc = nowUtc;
         }
 
         var telemetry = new MachineTelemetry

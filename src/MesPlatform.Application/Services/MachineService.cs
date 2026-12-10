@@ -12,15 +12,21 @@ public class MachineService : IMachineService
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserService _currentUser;
     private readonly IMachineStateCache _cache;
+    private readonly IDowntimeService _downtimeService;
+    private readonly IDateTimeProvider _dateTime;
 
     public MachineService(
         IApplicationDbContext context,
         ICurrentUserService currentUser,
-        IMachineStateCache cache)
+        IMachineStateCache cache,
+        IDowntimeService downtimeService,
+        IDateTimeProvider dateTime)
     {
         _context = context;
         _currentUser = currentUser;
         _cache = cache;
+        _downtimeService = downtimeService;
+        _dateTime = dateTime;
     }
 
     public async Task<IReadOnlyList<MachineDto>> GetAllAsync(
@@ -185,6 +191,7 @@ public class MachineService : IMachineService
     public async Task<MachineDto> UpdateStatusAsync(int id, UpdateMachineStatusRequest request, CancellationToken cancellationToken = default)
     {
         var machine = await _context.Machines
+            .Include(m => m.ProductionLine)
             .FirstOrDefaultAsync(m => !m.IsDeleted && m.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Machine), id);
 
@@ -194,8 +201,11 @@ public class MachineService : IMachineService
             throw new ForbiddenException("Operatör yalnızca atandığı üretim hattındaki makinelerin durumunu güncelleyebilir.");
         }
 
+        var oldStatus = machine.Status;
+        var nowUtc = _dateTime.UtcNow;
+
         machine.Status = request.Status;
-        machine.UpdatedAtUtc = DateTime.UtcNow;
+        machine.UpdatedAtUtc = nowUtc;
 
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -204,8 +214,25 @@ public class MachineService : IMachineService
             _cache.Set(cached with
             {
                 Status = machine.Status,
-                LastUpdatedUtc = DateTime.UtcNow
+                LastUpdatedUtc = nowUtc
             });
+        }
+
+        if (oldStatus != request.Status)
+        {
+            var activeWorkOrderId = await _context.WorkOrders
+                .AsNoTracking()
+                .Where(w => !w.IsDeleted && w.MachineId == machine.Id && w.Status == WorkOrderStatus.InProgress)
+                .Select(w => (int?)w.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            await _downtimeService.ProcessStatusTransitionAsync(
+                machine,
+                oldStatus,
+                request.Status,
+                activeWorkOrderId,
+                nowUtc,
+                cancellationToken);
         }
 
         return await GetByIdAsync(machine.Id, cancellationToken);

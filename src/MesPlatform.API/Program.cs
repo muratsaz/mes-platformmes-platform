@@ -3,8 +3,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MesPlatform.API.Filters;
 using MesPlatform.API.Hubs;
+using MesPlatform.API.Logging;
 using MesPlatform.API.Middleware;
 using MesPlatform.API.Services;
+using MesPlatform.API.Workers;
 using MesPlatform.Application;
 using MesPlatform.Application.Common.Interfaces;
 using MesPlatform.Application.Common.Models;
@@ -25,11 +27,13 @@ builder.Host.UseSerilog((context, services, configuration) =>
     configuration
         .ReadFrom.Configuration(context.Configuration)
         .ReadFrom.Services(services)
-        .Enrich.FromLogContext());
+        .Enrich.FromLogContext()
+        .Destructure.With<SensitiveDataDestructuringPolicy>());
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IRealtimeNotificationService, SignalRNotificationService>();
+builder.Services.AddHostedService<DowntimeEscalationWorker>();
 builder.Services
     .AddSignalR()
     .AddJsonProtocol(opt =>
@@ -57,6 +61,19 @@ var jwtSettings = builder.Configuration
 if (string.IsNullOrWhiteSpace(jwtSettings.SecretKey))
 {
     throw new InvalidOperationException("JwtSettings:SecretKey is not configured.");
+}
+
+if (!builder.Environment.IsDevelopment() && !EF.IsDesignTime)
+{
+    var key = jwtSettings.SecretKey;
+    if (string.IsNullOrWhiteSpace(key)
+        || key.Length < 32
+        || key.Contains("ChangeInProd", StringComparison.OrdinalIgnoreCase)
+        || key.Contains("MesPlatform_SuperSecret", StringComparison.OrdinalIgnoreCase))
+    {
+        throw new InvalidOperationException(
+            "Production ortamında JwtSettings:SecretKey en az 32 karakterli güvenli bir değer olmalıdır.");
+    }
 }
 
 var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey));
@@ -175,6 +192,7 @@ if (!EF.IsDesignTime && app.Configuration.GetValue<bool>("AutoMigrateAndSeed"))
     }
 }
 
+app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<GlobalExceptionMiddleware>();
 app.UseSerilogRequestLogging();
 

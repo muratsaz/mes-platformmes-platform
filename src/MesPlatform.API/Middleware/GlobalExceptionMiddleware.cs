@@ -75,6 +75,7 @@ public sealed class GlobalExceptionMiddleware
                 Instance = context.Request.Path
             };
             validationProblem.Extensions["traceId"] = context.TraceIdentifier;
+            validationProblem.Extensions["correlationId"] = context.Items["CorrelationId"]?.ToString() ?? context.TraceIdentifier;
 
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
             await context.Response.WriteAsync(JsonSerializer.Serialize(validationProblem, JsonOptions));
@@ -151,6 +152,7 @@ public sealed class GlobalExceptionMiddleware
             Instance = context.Request.Path
         };
         problemDetails.Extensions["traceId"] = context.TraceIdentifier;
+        problemDetails.Extensions["correlationId"] = context.Items["CorrelationId"]?.ToString() ?? context.TraceIdentifier;
 
         context.Response.StatusCode = statusCode;
         await context.Response.WriteAsync(JsonSerializer.Serialize(problemDetails, JsonOptions));

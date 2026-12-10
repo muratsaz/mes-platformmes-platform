@@ -30,14 +30,20 @@ public sealed class FakeCurrentUserService : ICurrentUserService
     };
 }
 
+public sealed class FakeDateTimeProvider : IDateTimeProvider
+{
+    public DateTime UtcNow { get; set; } = new(2026, 6, 15, 10, 0, 0, DateTimeKind.Utc);
+}
+
 public sealed record SeededTestData(
     Plant Plant,
     ProductionLine Line1,
     Machine Machine1,
     ProductionLine? Line2,
     Machine? Machine2,
-    Shift DayShift,
-    Shift NightShift,
+    Shift ShiftV1,
+    Shift ShiftV2,
+    Shift ShiftV3,
     DowntimeReason PlannedReason,
     DowntimeReason UnplannedReason,
     User OperatorUser,
@@ -128,26 +134,36 @@ public static class TestHelpers
             context.Machines.Add(machine2);
         }
 
-        var dayShift = new Shift
+        var shiftV1 = new Shift
         {
-            Code = "SHIFT-DAY",
-            Name = "Day Shift",
+            Code = "V1",
+            Name = "Vardiya 1 (Gündüz)",
             StartTime = new TimeOnly(8, 0),
             EndTime = new TimeOnly(16, 0),
             CrossesMidnight = false,
             IsActive = true
         };
 
-        var nightShift = new Shift
+        var shiftV2 = new Shift
         {
-            Code = "SHIFT-NIGHT",
-            Name = "Night Shift",
-            StartTime = new TimeOnly(22, 0),
-            EndTime = new TimeOnly(6, 0),
+            Code = "V2",
+            Name = "Vardiya 2 (Akşam)",
+            StartTime = new TimeOnly(16, 0),
+            EndTime = new TimeOnly(0, 0),
             CrossesMidnight = true,
             IsActive = true
         };
-        context.Shifts.AddRange(dayShift, nightShift);
+
+        var shiftV3 = new Shift
+        {
+            Code = "V3",
+            Name = "Vardiya 3 (Gece)",
+            StartTime = new TimeOnly(0, 0),
+            EndTime = new TimeOnly(8, 0),
+            CrossesMidnight = false,
+            IsActive = true
+        };
+        context.Shifts.AddRange(shiftV1, shiftV2, shiftV3);
 
         var plannedReason = new DowntimeReason
         {
@@ -202,8 +218,9 @@ public static class TestHelpers
             machine1,
             line2,
             machine2,
-            dayShift,
-            nightShift,
+            shiftV1,
+            shiftV2,
+            shiftV3,
             plannedReason,
             unplannedReason,
             operatorUser,

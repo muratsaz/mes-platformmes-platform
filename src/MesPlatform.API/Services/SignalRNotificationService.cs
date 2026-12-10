@@ -65,6 +65,19 @@ public sealed class SignalRNotificationService : IRealtimeNotificationService
             .SendAsync("AlertCreated", alertPayload, cancellationToken);
     }
 
+    public Task BroadcastDowntimeEventAsync(
+        object downtimePayload,
+        int machineId,
+        int productionLineId,
+        int plantId,
+        CancellationToken cancellationToken = default)
+    {
+        var groups = BuildGroups(plantId, productionLineId, machineId);
+        return _hubContext.Clients
+            .Groups(groups)
+            .SendAsync("DowntimeUpdated", downtimePayload, cancellationToken);
+    }
+
     private static IReadOnlyList<string> BuildGroups(int plantId, int productionLineId, int machineId)
         => ["all-machines", $"plant-{plantId}", $"line-{productionLineId}", $"machine-{machineId}"];
 }
