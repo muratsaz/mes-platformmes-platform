@@ -26,12 +26,7 @@ public sealed class MachinesController : ControllerBase
         [FromQuery] MachineStatus? status,
         CancellationToken cancellationToken)
     {
-        var machines = await _machineService.GetAllAsync(plantId, productionLineId, cancellationToken);
-        if (status.HasValue)
-        {
-            machines = machines.Where(m => m.Status == status.Value).ToList();
-        }
-
+        var machines = await _machineService.GetAllAsync(plantId, productionLineId, status, cancellationToken);
         return Ok(machines);
     }
 

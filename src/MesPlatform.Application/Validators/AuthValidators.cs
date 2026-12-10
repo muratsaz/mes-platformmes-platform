@@ -9,7 +9,7 @@ public class LoginRequestValidator : AbstractValidator<LoginRequest>
     {
         RuleFor(x => x.Username)
             .NotEmpty().WithMessage("Username is required.")
-            .MaximumLength(100);
+            .MaximumLength(64);
 
         RuleFor(x => x.Password)
             .NotEmpty().WithMessage("Password is required.")
@@ -33,7 +33,7 @@ public class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
         RuleFor(x => x.Username)
             .NotEmpty().WithMessage("Username is required.")
             .MinimumLength(3)
-            .MaximumLength(100);
+            .MaximumLength(64);
 
         RuleFor(x => x.Email)
             .NotEmpty().WithMessage("Email is required.")
@@ -42,7 +42,7 @@ public class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
 
         RuleFor(x => x.FullName)
             .NotEmpty().WithMessage("Full name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.Password)
             .NotEmpty().WithMessage("Password is required.")
@@ -69,7 +69,7 @@ public class UpdateUserRequestValidator : AbstractValidator<UpdateUserRequest>
 
         RuleFor(x => x.FullName)
             .NotEmpty().WithMessage("Full name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.Password)
             .MinimumLength(6).WithMessage("Password must be at least 6 characters.")

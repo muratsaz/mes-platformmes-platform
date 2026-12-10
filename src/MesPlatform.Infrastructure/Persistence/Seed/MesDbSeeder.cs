@@ -226,7 +226,7 @@ public static class MesDbSeeder
                     Name = "Akşam Vardiyası",
                     StartTime = new TimeOnly(16, 0),
                     EndTime = new TimeOnly(0, 0),
-                    CrossesMidnight = false,
+                    CrossesMidnight = true,
                     IsActive = true
                 },
                 new()
@@ -235,7 +235,7 @@ public static class MesDbSeeder
                     Name = "Gece Vardiyası",
                     StartTime = new TimeOnly(0, 0),
                     EndTime = new TimeOnly(8, 0),
-                    CrossesMidnight = true,
+                    CrossesMidnight = false,
                     IsActive = true
                 }
             };

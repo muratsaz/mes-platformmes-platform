@@ -20,7 +20,14 @@ public static class DependencyInjection
         services.AddDbContext<MesDbContext>(options =>
             options.UseSqlServer(
                 connectionString,
-                sqlOptions => sqlOptions.MigrationsAssembly(typeof(MesDbContext).Assembly.FullName)));
+                sqlOptions =>
+                {
+                    sqlOptions.MigrationsAssembly(typeof(MesDbContext).Assembly.FullName);
+                    sqlOptions.EnableRetryOnFailure(
+                        maxRetryCount: 5,
+                        maxRetryDelay: TimeSpan.FromSeconds(10),
+                        errorNumbersToAdd: null);
+                }));
 
         services.AddScoped<IApplicationDbContext>(provider =>
             provider.GetRequiredService<MesDbContext>());

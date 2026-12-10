@@ -3,7 +3,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MesPlatform.API.Filters;
 using MesPlatform.API.Middleware;
+using MesPlatform.API.Services;
 using MesPlatform.Application;
+using MesPlatform.Application.Common.Interfaces;
 using MesPlatform.Application.Common.Models;
 using MesPlatform.Infrastructure;
 using MesPlatform.Infrastructure.Persistence;
@@ -24,6 +26,8 @@ builder.Host.UseSerilog((context, services, configuration) =>
         .ReadFrom.Services(services)
         .Enrich.FromLogContext());
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -175,7 +179,12 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseHttpsRedirection();
+if (builder.Configuration.GetValue<bool>("EnableHttpsRedirection")
+    || !string.IsNullOrEmpty(builder.Configuration["ASPNETCORE_HTTPS_PORT"])
+    || !string.IsNullOrEmpty(builder.Configuration["HTTPS_PORTS"]))
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseAuthorization();

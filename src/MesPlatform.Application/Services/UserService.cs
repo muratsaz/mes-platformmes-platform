@@ -160,6 +160,12 @@ public class UserService : IUserService
             user.PasswordHash = _passwordHasher.Hash(request.Password);
         }
 
+        if (!request.IsActive || !string.IsNullOrWhiteSpace(request.Password))
+        {
+            user.RefreshToken = null;
+            user.RefreshTokenExpiryUtc = null;
+        }
+
         await _context.SaveChangesAsync(cancellationToken);
 
         return await GetByIdAsync(user.Id, cancellationToken);

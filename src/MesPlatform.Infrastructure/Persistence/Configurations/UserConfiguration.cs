@@ -17,14 +17,16 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(64);
 
         builder.HasIndex(x => x.Username)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
 
         builder.Property(x => x.Email)
             .IsRequired()
             .HasMaxLength(200);
 
         builder.HasIndex(x => x.Email)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
 
         builder.Property(x => x.FullName)
             .IsRequired()

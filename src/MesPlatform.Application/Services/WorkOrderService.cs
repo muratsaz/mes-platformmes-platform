@@ -10,15 +10,18 @@ namespace MesPlatform.Application.Services;
 public class WorkOrderService : IWorkOrderService
 {
     private readonly IApplicationDbContext _context;
+    private readonly ICurrentUserService _currentUser;
 
-    public WorkOrderService(IApplicationDbContext context)
+    public WorkOrderService(IApplicationDbContext context, ICurrentUserService currentUser)
     {
         _context = context;
+        _currentUser = currentUser;
     }
 
     public async Task<IReadOnlyList<WorkOrderDto>> GetAllAsync(
         int? machineId = null,
         WorkOrderStatus? status = null,
+        int? shiftId = null,
         CancellationToken cancellationToken = default)
     {
         var query = _context.WorkOrders
@@ -26,6 +29,12 @@ public class WorkOrderService : IWorkOrderService
             .Include(w => w.Machine)
             .Include(w => w.Shift)
             .Where(w => !w.IsDeleted);
+
+        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue)
+        {
+            var lineId = _currentUser.AssignedProductionLineId.Value;
+            query = query.Where(w => w.Machine.ProductionLineId == lineId);
+        }
 
         if (machineId.HasValue)
         {
@@ -35,6 +44,11 @@ public class WorkOrderService : IWorkOrderService
         if (status.HasValue)
         {
             query = query.Where(w => w.Status == status.Value);
+        }
+
+        if (shiftId.HasValue)
+        {
+            query = query.Where(w => w.ShiftId == shiftId.Value);
         }
 
         var orders = await query
@@ -52,6 +66,12 @@ public class WorkOrderService : IWorkOrderService
             .Include(w => w.Shift)
             .FirstOrDefaultAsync(w => !w.IsDeleted && w.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(WorkOrder), id);
+
+        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue
+            && order.Machine.ProductionLineId != _currentUser.AssignedProductionLineId.Value)
+        {
+            throw new ForbiddenException("Operatör yalnızca atandığı üretim hattındaki iş emirlerine erişebilir.");
+        }
 
         return MapToDto(order);
     }
@@ -166,8 +186,15 @@ public class WorkOrderService : IWorkOrderService
     public async Task<WorkOrderDto> UpdateStatusAsync(int id, UpdateWorkOrderStatusRequest request, CancellationToken cancellationToken = default)
     {
         var order = await _context.WorkOrders
+            .Include(w => w.Machine)
             .FirstOrDefaultAsync(w => !w.IsDeleted && w.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(WorkOrder), id);
+
+        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue
+            && order.Machine.ProductionLineId != _currentUser.AssignedProductionLineId.Value)
+        {
+            throw new ForbiddenException("Operatör yalnızca atandığı üretim hattındaki iş emirlerinin durumunu güncelleyebilir.");
+        }
 
         if (order.Status == request.Status)
         {

@@ -9,10 +9,12 @@ namespace MesPlatform.Application.Services;
 public class ProductionLineService : IProductionLineService
 {
     private readonly IApplicationDbContext _context;
+    private readonly ICurrentUserService _currentUser;
 
-    public ProductionLineService(IApplicationDbContext context)
+    public ProductionLineService(IApplicationDbContext context, ICurrentUserService currentUser)
     {
         _context = context;
+        _currentUser = currentUser;
     }
 
     public async Task<IReadOnlyList<ProductionLineDto>> GetAllAsync(int? plantId = null, CancellationToken cancellationToken = default)
@@ -20,6 +22,12 @@ public class ProductionLineService : IProductionLineService
         var query = _context.ProductionLines
             .AsNoTracking()
             .Where(l => !l.IsDeleted);
+
+        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue)
+        {
+            var lineId = _currentUser.AssignedProductionLineId.Value;
+            query = query.Where(l => l.Id == lineId);
+        }
 
         if (plantId.HasValue)
         {
@@ -58,7 +66,15 @@ public class ProductionLineService : IProductionLineService
                 l.CreatedAtUtc))
             .FirstOrDefaultAsync(cancellationToken);
 
-        return line ?? throw new NotFoundException(nameof(ProductionLine), id);
+        var result = line ?? throw new NotFoundException(nameof(ProductionLine), id);
+
+        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue
+            && result.Id != _currentUser.AssignedProductionLineId.Value)
+        {
+            throw new ForbiddenException("Operatör yalnızca atandığı üretim hattına erişebilir.");
+        }
+
+        return result;
     }
 
     public async Task<ProductionLineDto> CreateAsync(CreateProductionLineRequest request, CancellationToken cancellationToken = default)

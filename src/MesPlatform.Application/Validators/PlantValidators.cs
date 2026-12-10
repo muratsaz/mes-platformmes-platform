@@ -9,18 +9,18 @@ public class CreatePlantRequestValidator : AbstractValidator<CreatePlantRequest>
     {
         RuleFor(x => x.Code)
             .NotEmpty().WithMessage("Plant code is required.")
-            .MaximumLength(50);
+            .MaximumLength(32);
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Plant name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.Location)
             .NotEmpty().WithMessage("Plant location is required.")
-            .MaximumLength(300);
+            .MaximumLength(200);
 
         RuleFor(x => x.Description)
-            .MaximumLength(1000)
+            .MaximumLength(500)
             .When(x => x.Description is not null);
     }
 }
@@ -31,18 +31,18 @@ public class UpdatePlantRequestValidator : AbstractValidator<UpdatePlantRequest>
     {
         RuleFor(x => x.Code)
             .NotEmpty().WithMessage("Plant code is required.")
-            .MaximumLength(50);
+            .MaximumLength(32);
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Plant name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.Location)
             .NotEmpty().WithMessage("Plant location is required.")
-            .MaximumLength(300);
+            .MaximumLength(200);
 
         RuleFor(x => x.Description)
-            .MaximumLength(1000)
+            .MaximumLength(500)
             .When(x => x.Description is not null);
     }
 }

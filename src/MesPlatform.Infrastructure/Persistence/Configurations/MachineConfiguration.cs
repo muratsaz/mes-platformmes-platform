@@ -17,7 +17,8 @@ public class MachineConfiguration : IEntityTypeConfiguration<Machine>
             .HasMaxLength(32);
 
         builder.HasIndex(x => x.Code)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
 
         builder.Property(x => x.Name)
             .IsRequired()

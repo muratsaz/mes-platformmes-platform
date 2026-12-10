@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using MesPlatform.Application.Common.Exceptions;
 using MesPlatform.Application.Common.Interfaces;
 using MesPlatform.Application.Common.Models;
@@ -50,7 +52,7 @@ public class AuthService : IAuthService
         var refreshToken = _jwtTokenService.GenerateRefreshToken();
         var expiresAtUtc = _jwtTokenService.GetAccessTokenExpiryUtc();
 
-        user.RefreshToken = refreshToken;
+        user.RefreshToken = HashRefreshToken(refreshToken);
         user.RefreshTokenExpiryUtc = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
         user.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -65,10 +67,12 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken = default)
     {
+        var hashedToken = HashRefreshToken(request.RefreshToken);
+
         var user = await _context.Users
             .Include(u => u.Role)
             .Include(u => u.AssignedProductionLine)
-            .FirstOrDefaultAsync(u => !u.IsDeleted && u.RefreshToken == request.RefreshToken, cancellationToken);
+            .FirstOrDefaultAsync(u => !u.IsDeleted && u.RefreshToken == hashedToken, cancellationToken);
 
         if (user is null || user.RefreshTokenExpiryUtc is null || user.RefreshTokenExpiryUtc <= DateTime.UtcNow)
         {
@@ -84,7 +88,7 @@ public class AuthService : IAuthService
         var refreshToken = _jwtTokenService.GenerateRefreshToken();
         var expiresAtUtc = _jwtTokenService.GetAccessTokenExpiryUtc();
 
-        user.RefreshToken = refreshToken;
+        user.RefreshToken = HashRefreshToken(refreshToken);
         user.RefreshTokenExpiryUtc = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
         user.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -128,6 +132,12 @@ public class AuthService : IAuthService
         }
 
         return MapUserDto(user);
+    }
+
+    private static string HashRefreshToken(string refreshToken)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 
     private static UserDto MapUserDto(User user) => new(

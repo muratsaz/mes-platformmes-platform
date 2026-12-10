@@ -26,12 +26,7 @@ public sealed class WorkOrdersController : ControllerBase
         [FromQuery] int? shiftId,
         CancellationToken cancellationToken)
     {
-        var orders = await _workOrderService.GetAllAsync(machineId, status, cancellationToken);
-        if (shiftId.HasValue)
-        {
-            orders = orders.Where(w => w.ShiftId == shiftId.Value).ToList();
-        }
-
+        var orders = await _workOrderService.GetAllAsync(machineId, status, shiftId, cancellationToken);
         return Ok(orders);
     }
 

@@ -17,7 +17,8 @@ public class ShiftConfiguration : IEntityTypeConfiguration<Shift>
             .HasMaxLength(16);
 
         builder.HasIndex(x => x.Code)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
 
         builder.Property(x => x.Name)
             .IsRequired()

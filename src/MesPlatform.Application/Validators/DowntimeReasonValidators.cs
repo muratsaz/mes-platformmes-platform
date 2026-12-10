@@ -9,15 +9,15 @@ public class CreateDowntimeReasonRequestValidator : AbstractValidator<CreateDown
     {
         RuleFor(x => x.Code)
             .NotEmpty().WithMessage("Downtime reason code is required.")
-            .MaximumLength(50);
+            .MaximumLength(32);
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Downtime reason name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.Category)
             .NotEmpty().WithMessage("Downtime reason category is required.")
-            .MaximumLength(100);
+            .MaximumLength(64);
     }
 }
 
@@ -27,14 +27,14 @@ public class UpdateDowntimeReasonRequestValidator : AbstractValidator<UpdateDown
     {
         RuleFor(x => x.Code)
             .NotEmpty().WithMessage("Downtime reason code is required.")
-            .MaximumLength(50);
+            .MaximumLength(32);
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Downtime reason name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.Category)
             .NotEmpty().WithMessage("Downtime reason category is required.")
-            .MaximumLength(100);
+            .MaximumLength(64);
     }
 }

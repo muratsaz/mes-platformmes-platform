@@ -12,11 +12,11 @@ public class CreateMachineRequestValidator : AbstractValidator<CreateMachineRequ
 
         RuleFor(x => x.Code)
             .NotEmpty().WithMessage("Machine code is required.")
-            .MaximumLength(50);
+            .MaximumLength(32);
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Machine name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.MachineType)
             .NotEmpty().WithMessage("Machine type is required.")
@@ -45,11 +45,11 @@ public class UpdateMachineRequestValidator : AbstractValidator<UpdateMachineRequ
 
         RuleFor(x => x.Code)
             .NotEmpty().WithMessage("Machine code is required.")
-            .MaximumLength(50);
+            .MaximumLength(32);
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Machine name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.MachineType)
             .NotEmpty().WithMessage("Machine type is required.")

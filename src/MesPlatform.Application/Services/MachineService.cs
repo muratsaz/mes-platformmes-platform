@@ -10,15 +10,18 @@ namespace MesPlatform.Application.Services;
 public class MachineService : IMachineService
 {
     private readonly IApplicationDbContext _context;
+    private readonly ICurrentUserService _currentUser;
 
-    public MachineService(IApplicationDbContext context)
+    public MachineService(IApplicationDbContext context, ICurrentUserService currentUser)
     {
         _context = context;
+        _currentUser = currentUser;
     }
 
     public async Task<IReadOnlyList<MachineDto>> GetAllAsync(
         int? plantId = null,
         int? productionLineId = null,
+        MachineStatus? status = null,
         CancellationToken cancellationToken = default)
     {
         var query = _context.Machines
@@ -28,6 +31,12 @@ public class MachineService : IMachineService
             .Include(m => m.WorkOrders.Where(w => !w.IsDeleted && w.Status == WorkOrderStatus.InProgress))
             .Where(m => !m.IsDeleted);
 
+        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue)
+        {
+            var lineId = _currentUser.AssignedProductionLineId.Value;
+            query = query.Where(m => m.ProductionLineId == lineId);
+        }
+
         if (plantId.HasValue)
         {
             query = query.Where(m => m.ProductionLine.PlantId == plantId.Value);
@@ -36,6 +45,11 @@ public class MachineService : IMachineService
         if (productionLineId.HasValue)
         {
             query = query.Where(m => m.ProductionLineId == productionLineId.Value);
+        }
+
+        if (status.HasValue)
+        {
+            query = query.Where(m => m.Status == status.Value);
         }
 
         var machines = await query
@@ -54,6 +68,12 @@ public class MachineService : IMachineService
             .Include(m => m.WorkOrders.Where(w => !w.IsDeleted && w.Status == WorkOrderStatus.InProgress))
             .FirstOrDefaultAsync(m => !m.IsDeleted && m.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Machine), id);
+
+        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue
+            && machine.ProductionLineId != _currentUser.AssignedProductionLineId.Value)
+        {
+            throw new ForbiddenException("Operatör yalnızca atandığı üretim hattındaki makinelere erişebilir.");
+        }
 
         return MapToDto(machine);
     }
@@ -139,6 +159,12 @@ public class MachineService : IMachineService
             .FirstOrDefaultAsync(m => !m.IsDeleted && m.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Machine), id);
 
+        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue
+            && machine.ProductionLineId != _currentUser.AssignedProductionLineId.Value)
+        {
+            throw new ForbiddenException("Operatör yalnızca atandığı üretim hattındaki makinelerin durumunu güncelleyebilir.");
+        }
+
         machine.Status = request.Status;
         machine.UpdatedAtUtc = DateTime.UtcNow;
 
@@ -152,6 +178,13 @@ public class MachineService : IMachineService
         var machine = await _context.Machines
             .FirstOrDefaultAsync(m => !m.IsDeleted && m.Id == id, cancellationToken)
             ?? throw new NotFoundException(nameof(Machine), id);
+
+        var hasActiveWorkOrder = await _context.WorkOrders
+            .AnyAsync(w => !w.IsDeleted && w.MachineId == id && w.Status == WorkOrderStatus.InProgress, cancellationToken);
+        if (hasActiveWorkOrder)
+        {
+            throw new BusinessRuleException("Aktif (InProgress) iş emri bulunan makine silinemez.");
+        }
 
         machine.IsDeleted = true;
         machine.IsActive = false;

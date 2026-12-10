@@ -12,15 +12,15 @@ public class CreateProductionLineRequestValidator : AbstractValidator<CreateProd
 
         RuleFor(x => x.Code)
             .NotEmpty().WithMessage("Production line code is required.")
-            .MaximumLength(50);
+            .MaximumLength(32);
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Production line name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.SectorType)
             .NotEmpty().WithMessage("Sector type is required.")
-            .MaximumLength(100);
+            .MaximumLength(64);
     }
 }
 
@@ -33,14 +33,14 @@ public class UpdateProductionLineRequestValidator : AbstractValidator<UpdateProd
 
         RuleFor(x => x.Code)
             .NotEmpty().WithMessage("Production line code is required.")
-            .MaximumLength(50);
+            .MaximumLength(32);
 
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Production line name is required.")
-            .MaximumLength(200);
+            .MaximumLength(150);
 
         RuleFor(x => x.SectorType)
             .NotEmpty().WithMessage("Sector type is required.")
-            .MaximumLength(100);
+            .MaximumLength(64);
     }
 }

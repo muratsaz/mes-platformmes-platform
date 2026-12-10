@@ -9,7 +9,7 @@ public class CreateWorkOrderRequestValidator : AbstractValidator<CreateWorkOrder
     {
         RuleFor(x => x.OrderNumber)
             .NotEmpty().WithMessage("Order number is required.")
-            .MaximumLength(100);
+            .MaximumLength(50);
 
         RuleFor(x => x.MachineId)
             .GreaterThan(0).WithMessage("A valid machine is required.");
@@ -20,7 +20,7 @@ public class CreateWorkOrderRequestValidator : AbstractValidator<CreateWorkOrder
 
         RuleFor(x => x.ProductCode)
             .NotEmpty().WithMessage("Product code is required.")
-            .MaximumLength(100);
+            .MaximumLength(64);
 
         RuleFor(x => x.ProductName)
             .NotEmpty().WithMessage("Product name is required.")
@@ -41,7 +41,7 @@ public class UpdateWorkOrderRequestValidator : AbstractValidator<UpdateWorkOrder
     {
         RuleFor(x => x.OrderNumber)
             .NotEmpty().WithMessage("Order number is required.")
-            .MaximumLength(100);
+            .MaximumLength(50);
 
         RuleFor(x => x.MachineId)
             .GreaterThan(0).WithMessage("A valid machine is required.");
@@ -52,7 +52,7 @@ public class UpdateWorkOrderRequestValidator : AbstractValidator<UpdateWorkOrder
 
         RuleFor(x => x.ProductCode)
             .NotEmpty().WithMessage("Product code is required.")
-            .MaximumLength(100);
+            .MaximumLength(64);
 
         RuleFor(x => x.ProductName)
             .NotEmpty().WithMessage("Product name is required.")

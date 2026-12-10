@@ -17,7 +17,8 @@ public class WorkOrderConfiguration : IEntityTypeConfiguration<WorkOrder>
             .HasMaxLength(50);
 
         builder.HasIndex(x => x.OrderNumber)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0");
 
         builder.Property(x => x.ProductCode)
             .IsRequired()
