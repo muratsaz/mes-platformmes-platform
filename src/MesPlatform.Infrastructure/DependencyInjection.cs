@@ -1,0 +1,34 @@
+using MesPlatform.Application.Common.Interfaces;
+using MesPlatform.Application.Common.Models;
+using MesPlatform.Infrastructure.Persistence;
+using MesPlatform.Infrastructure.Security;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MesPlatform.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
+
+        services.AddDbContext<MesDbContext>(options =>
+            options.UseSqlServer(
+                connectionString,
+                sqlOptions => sqlOptions.MigrationsAssembly(typeof(MesDbContext).Assembly.FullName)));
+
+        services.AddScoped<IApplicationDbContext>(provider =>
+            provider.GetRequiredService<MesDbContext>());
+
+        services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+        services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
+
+        return services;
+    }
+}

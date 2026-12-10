@@ -1,0 +1,198 @@
+using MesPlatform.Application.Common.Exceptions;
+using MesPlatform.Application.Common.Interfaces;
+using MesPlatform.Application.DTOs.Machines;
+using MesPlatform.Domain.Entities;
+using MesPlatform.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace MesPlatform.Application.Services;
+
+public class MachineService : IMachineService
+{
+    private readonly IApplicationDbContext _context;
+
+    public MachineService(IApplicationDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<IReadOnlyList<MachineDto>> GetAllAsync(
+        int? plantId = null,
+        int? productionLineId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _context.Machines
+            .AsNoTracking()
+            .Include(m => m.ProductionLine)
+                .ThenInclude(l => l.Plant)
+            .Include(m => m.WorkOrders.Where(w => !w.IsDeleted && w.Status == WorkOrderStatus.InProgress))
+            .Where(m => !m.IsDeleted);
+
+        if (plantId.HasValue)
+        {
+            query = query.Where(m => m.ProductionLine.PlantId == plantId.Value);
+        }
+
+        if (productionLineId.HasValue)
+        {
+            query = query.Where(m => m.ProductionLineId == productionLineId.Value);
+        }
+
+        var machines = await query
+            .OrderBy(m => m.Code)
+            .ToListAsync(cancellationToken);
+
+        return machines.Select(MapToDto).ToList();
+    }
+
+    public async Task<MachineDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var machine = await _context.Machines
+            .AsNoTracking()
+            .Include(m => m.ProductionLine)
+                .ThenInclude(l => l.Plant)
+            .Include(m => m.WorkOrders.Where(w => !w.IsDeleted && w.Status == WorkOrderStatus.InProgress))
+            .FirstOrDefaultAsync(m => !m.IsDeleted && m.Id == id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Machine), id);
+
+        return MapToDto(machine);
+    }
+
+    public async Task<MachineDto> CreateAsync(CreateMachineRequest request, CancellationToken cancellationToken = default)
+    {
+        var lineExists = await _context.ProductionLines
+            .AnyAsync(l => !l.IsDeleted && l.Id == request.ProductionLineId, cancellationToken);
+        if (!lineExists)
+        {
+            throw new NotFoundException(nameof(ProductionLine), request.ProductionLineId);
+        }
+
+        var code = request.Code.Trim();
+        var exists = await _context.Machines
+            .AnyAsync(m => !m.IsDeleted && m.Code.ToLower() == code.ToLower(), cancellationToken);
+        if (exists)
+        {
+            throw new ConflictException($"Machine with code '{code}' already exists.");
+        }
+
+        var machine = new Machine
+        {
+            ProductionLineId = request.ProductionLineId,
+            Code = code,
+            Name = request.Name.Trim(),
+            MachineType = request.MachineType.Trim(),
+            IdealCycleTimeSeconds = request.IdealCycleTimeSeconds,
+            MaxTemperatureThreshold = request.MaxTemperatureThreshold,
+            MinSpeedThreshold = request.MinSpeedThreshold,
+            MaxDowntimeAlertMinutes = request.MaxDowntimeAlertMinutes,
+            Status = MachineStatus.Idle,
+            IsActive = request.IsActive,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        _context.Machines.Add(machine);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return await GetByIdAsync(machine.Id, cancellationToken);
+    }
+
+    public async Task<MachineDto> UpdateAsync(int id, UpdateMachineRequest request, CancellationToken cancellationToken = default)
+    {
+        var machine = await _context.Machines
+            .FirstOrDefaultAsync(m => !m.IsDeleted && m.Id == id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Machine), id);
+
+        var lineExists = await _context.ProductionLines
+            .AnyAsync(l => !l.IsDeleted && l.Id == request.ProductionLineId, cancellationToken);
+        if (!lineExists)
+        {
+            throw new NotFoundException(nameof(ProductionLine), request.ProductionLineId);
+        }
+
+        var code = request.Code.Trim();
+        var exists = await _context.Machines
+            .AnyAsync(m => !m.IsDeleted && m.Id != id && m.Code.ToLower() == code.ToLower(), cancellationToken);
+        if (exists)
+        {
+            throw new ConflictException($"Machine with code '{code}' already exists.");
+        }
+
+        machine.ProductionLineId = request.ProductionLineId;
+        machine.Code = code;
+        machine.Name = request.Name.Trim();
+        machine.MachineType = request.MachineType.Trim();
+        machine.IdealCycleTimeSeconds = request.IdealCycleTimeSeconds;
+        machine.MaxTemperatureThreshold = request.MaxTemperatureThreshold;
+        machine.MinSpeedThreshold = request.MinSpeedThreshold;
+        machine.MaxDowntimeAlertMinutes = request.MaxDowntimeAlertMinutes;
+        machine.IsActive = request.IsActive;
+        machine.UpdatedAtUtc = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return await GetByIdAsync(machine.Id, cancellationToken);
+    }
+
+    public async Task<MachineDto> UpdateStatusAsync(int id, UpdateMachineStatusRequest request, CancellationToken cancellationToken = default)
+    {
+        var machine = await _context.Machines
+            .FirstOrDefaultAsync(m => !m.IsDeleted && m.Id == id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Machine), id);
+
+        machine.Status = request.Status;
+        machine.UpdatedAtUtc = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return await GetByIdAsync(machine.Id, cancellationToken);
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var machine = await _context.Machines
+            .FirstOrDefaultAsync(m => !m.IsDeleted && m.Id == id, cancellationToken)
+            ?? throw new NotFoundException(nameof(Machine), id);
+
+        machine.IsDeleted = true;
+        machine.IsActive = false;
+        machine.UpdatedAtUtc = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    private static MachineDto MapToDto(Machine machine)
+    {
+        var activeOrder = machine.WorkOrders.FirstOrDefault();
+        ActiveWorkOrderSummaryDto? activeOrderSummary = activeOrder is null
+            ? null
+            : new ActiveWorkOrderSummaryDto(
+                activeOrder.Id,
+                activeOrder.OrderNumber,
+                activeOrder.ProductCode,
+                activeOrder.ProductName,
+                activeOrder.TargetQuantity,
+                activeOrder.ProducedQuantity,
+                activeOrder.ScrapQuantity,
+                activeOrder.TargetQuantity > 0
+                    ? Math.Round((decimal)activeOrder.ProducedQuantity / activeOrder.TargetQuantity * 100m, 2)
+                    : 0m);
+
+        return new MachineDto(
+            machine.Id,
+            machine.ProductionLineId,
+            machine.ProductionLine.Name,
+            machine.ProductionLine.PlantId,
+            machine.ProductionLine.Plant.Name,
+            machine.Code,
+            machine.Name,
+            machine.MachineType,
+            machine.IdealCycleTimeSeconds,
+            machine.MaxTemperatureThreshold,
+            machine.MinSpeedThreshold,
+            machine.MaxDowntimeAlertMinutes,
+            machine.Status,
+            machine.IsActive,
+            activeOrderSummary,
+            machine.CreatedAtUtc);
+    }
+}
