@@ -12,20 +12,14 @@ namespace MesPlatform.API.Controllers;
 [Authorize]
 public sealed class ReportsController : ControllerBase
 {
-    private readonly IMachineService _machineService;
     private readonly IOeeService _oeeService;
-    private readonly ICurrentUserService _currentUser;
     private readonly IDateTimeProvider _dateTime;
 
     public ReportsController(
-        IMachineService machineService,
         IOeeService oeeService,
-        ICurrentUserService currentUser,
         IDateTimeProvider dateTime)
     {
-        _machineService = machineService;
         _oeeService = oeeService;
-        _currentUser = currentUser;
         _dateTime = dateTime;
     }
 
@@ -46,17 +40,11 @@ public sealed class ReportsController : ControllerBase
             throw new BusinessRuleException("Şu an yalnızca 'csv' formatı desteklenmektedir.");
         }
 
-        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue
-            && productionLineId.HasValue
-            && productionLineId.Value != _currentUser.AssignedProductionLineId.Value)
-        {
-            throw new ForbiddenException("Operatör yalnızca atandığı üretim hattındaki OEE raporlarını dışa aktarabilir.");
-        }
-
-        var machines = await _machineService.GetAllAsync(
+        var reports = await _oeeService.GetMachinesOeeBatchAsync(
+            fromUtc,
+            toUtc,
             plantId,
             productionLineId,
-            status: null,
             cancellationToken);
 
         var sb = new StringBuilder();
@@ -64,14 +52,8 @@ public sealed class ReportsController : ControllerBase
 
         var culture = CultureInfo.InvariantCulture;
 
-        foreach (var machine in machines)
+        foreach (var report in reports)
         {
-            var report = await _oeeService.GetMachineOeeAsync(
-                machine.Id,
-                fromUtc,
-                toUtc,
-                cancellationToken);
-
             var m = report.Metrics;
             sb.Append(EscapeCsv(report.MachineCode)).Append(',');
             sb.Append(EscapeCsv(report.MachineName)).Append(',');
@@ -105,6 +87,11 @@ public sealed class ReportsController : ControllerBase
         if (string.IsNullOrEmpty(value))
         {
             return string.Empty;
+        }
+
+        if (value[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+        {
+            value = "'" + value;
         }
 
         if (value.Contains(',') || value.Contains('"') || value.Contains('\r') || value.Contains('\n'))

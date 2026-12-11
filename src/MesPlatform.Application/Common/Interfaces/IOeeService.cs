@@ -10,6 +10,13 @@ public interface IOeeService
         DateTime? toUtc = null,
         CancellationToken ct = default);
 
+    Task<IReadOnlyList<MachineOeeReportDto>> GetMachinesOeeBatchAsync(
+        DateTime? fromUtc = null,
+        DateTime? toUtc = null,
+        int? plantId = null,
+        int? productionLineId = null,
+        CancellationToken ct = default);
+
     Task<LineOeeReportDto> GetLineOeeAsync(
         int productionLineId,
         DateTime? fromUtc = null,

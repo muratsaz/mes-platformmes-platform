@@ -92,11 +92,13 @@ public class AlertService : IAlertService
         // 4. ExtendedDowntime
         var openDowntime = await _context.DowntimeEvents
             .AsNoTracking()
+            .Include(d => d.DowntimeReason)
             .FirstOrDefaultAsync(
                 d => !d.IsDeleted && d.MachineId == machine.Id && d.EndedAtUtc == null,
                 ct);
 
-        if (openDowntime is not null)
+        if (openDowntime is not null
+            && (openDowntime.DowntimeReasonId == null || openDowntime.DowntimeReason is not { IsPlanned: true }))
         {
             var elapsedMinutes = (timestampUtc - openDowntime.StartedAtUtc).TotalMinutes;
             if (elapsedMinutes >= machine.MaxDowntimeAlertMinutes)
@@ -403,7 +405,16 @@ public class AlertService : IAlertService
 
         await _context.SaveChangesAsync(ct);
 
-        return await GetByIdInternalAsync(id, ct);
+        var dto = await GetByIdInternalAsync(id, ct);
+
+        await _realtime.BroadcastAlertUpdatedAsync(
+            dto,
+            alert.MachineId,
+            alert.Machine.ProductionLineId,
+            alert.Machine.ProductionLine.PlantId,
+            ct);
+
+        return dto;
     }
 
     public async Task<AlertDto> ResolveAsync(int id, CancellationToken ct = default)
@@ -429,7 +440,16 @@ public class AlertService : IAlertService
 
         await _context.SaveChangesAsync(ct);
 
-        return await GetByIdInternalAsync(id, ct);
+        var dto = await GetByIdInternalAsync(id, ct);
+
+        await _realtime.BroadcastAlertUpdatedAsync(
+            dto,
+            alert.MachineId,
+            alert.Machine.ProductionLineId,
+            alert.Machine.ProductionLine.PlantId,
+            ct);
+
+        return dto;
     }
 
     private async Task<AlertDto> GetByIdInternalAsync(int id, CancellationToken ct)

@@ -122,4 +122,96 @@ public class OeeServiceTests
 
         await act.Should().ThrowAsync<ForbiddenException>();
     }
+
+    [Fact]
+    public async Task GetMachinesOeeBatchAsync_ExcludesInactiveMachinesAndCalculatesAccurateMetrics()
+    {
+        await using var context = TestHelpers.CreateDbContext();
+        var seed = await TestHelpers.SeedBasicFactoryAsync(context);
+
+        var inactiveMachine = new Machine
+        {
+            ProductionLineId = seed.Line1.Id,
+            Code = "MCH-INACTIVE",
+            Name = "Inactive Press",
+            MachineType = "Press",
+            IdealCycleTimeSeconds = 10m,
+            MaxTemperatureThreshold = 80m,
+            MinSpeedThreshold = 50m,
+            MaxDowntimeAlertMinutes = 15,
+            Status = MachineStatus.Idle,
+            IsActive = false
+        };
+        context.Machines.Add(inactiveMachine);
+        await context.SaveChangesAsync();
+
+        // 1-hour window = 3600s
+        var fromUtc = new DateTime(2026, 6, 15, 10, 0, 0, DateTimeKind.Utc);
+        var toUtc = new DateTime(2026, 6, 15, 11, 0, 0, DateTimeKind.Utc);
+
+        // Machine1: 600s planned downtime, 300s unplanned downtime => PlannedTime = 3000s, ActualRunTime = 2700s
+        // Availability = 2700 / 3000 = 90.00%
+        context.DowntimeEvents.AddRange(
+            new DowntimeEvent
+            {
+                MachineId = seed.Machine1.Id,
+                DowntimeReasonId = seed.PlannedReason.Id,
+                StartedAtUtc = fromUtc.AddMinutes(5),
+                EndedAtUtc = fromUtc.AddMinutes(15)
+            },
+            new DowntimeEvent
+            {
+                MachineId = seed.Machine1.Id,
+                DowntimeReasonId = seed.UnplannedReason.Id,
+                StartedAtUtc = fromUtc.AddMinutes(40),
+                EndedAtUtc = fromUtc.AddMinutes(45)
+            });
+
+        // Machine1: 216 good, 24 scrap (total = 240), IdealCycleTimeSeconds = 10s
+        // Performance = (10 * 240) / 2700 = 2400 / 2700 = 88.89%
+        // Quality = 216 / 240 = 90.00%
+        // OEE = 0.90 * (2400 / 2700) * 0.90 = 2160 / 3000 = 72.00%
+        context.MachineTelemetries.AddRange(
+            new MachineTelemetry
+            {
+                MachineId = seed.Machine1.Id,
+                Timestamp = fromUtc.AddMinutes(25),
+                Status = MachineStatus.Running,
+                Speed = 60m,
+                Temperature = 65m,
+                GoodCountDelta = 216,
+                ScrapCountDelta = 24
+            },
+            new MachineTelemetry
+            {
+                MachineId = inactiveMachine.Id,
+                Timestamp = fromUtc.AddMinutes(25),
+                Status = MachineStatus.Running,
+                Speed = 60m,
+                Temperature = 65m,
+                GoodCountDelta = 500,
+                ScrapCountDelta = 0
+            });
+        await context.SaveChangesAsync();
+
+        var service = new OeeService(context, FakeCurrentUserService.Admin(seed.AdminUser.Id), new FakeDateTimeProvider());
+        var reports = await service.GetMachinesOeeBatchAsync(fromUtc, toUtc);
+
+        reports.Should().NotContain(r => r.MachineId == inactiveMachine.Id);
+        reports.Should().Contain(r => r.MachineId == seed.Machine1.Id);
+        var report = reports.Single(r => r.MachineId == seed.Machine1.Id);
+        report.MachineId.Should().Be(seed.Machine1.Id);
+        report.MachineCode.Should().Be(seed.Machine1.Code);
+        report.ProductionLineName.Should().Be(seed.Line1.Name);
+        report.Metrics.PlannedDowntimeSeconds.Should().Be(600);
+        report.Metrics.UnplannedDowntimeSeconds.Should().Be(300);
+        report.Metrics.PlannedTimeSeconds.Should().Be(3000);
+        report.Metrics.ActualRunTimeSeconds.Should().Be(2700);
+        report.Metrics.GoodCount.Should().Be(216);
+        report.Metrics.ScrapCount.Should().Be(24);
+        report.Metrics.AvailabilityPercent.Should().Be(90.00m);
+        report.Metrics.PerformancePercent.Should().Be(88.89m);
+        report.Metrics.QualityPercent.Should().Be(90.00m);
+        report.Metrics.OeePercent.Should().Be(72.00m);
+    }
 }

@@ -13,6 +13,7 @@ public class MachineService : IMachineService
     private readonly ICurrentUserService _currentUser;
     private readonly IMachineStateCache _cache;
     private readonly IDowntimeService _downtimeService;
+    private readonly IRealtimeNotificationService _realtime;
     private readonly IDateTimeProvider _dateTime;
 
     public MachineService(
@@ -20,12 +21,14 @@ public class MachineService : IMachineService
         ICurrentUserService currentUser,
         IMachineStateCache cache,
         IDowntimeService downtimeService,
+        IRealtimeNotificationService realtime,
         IDateTimeProvider dateTime)
     {
         _context = context;
         _currentUser = currentUser;
         _cache = cache;
         _downtimeService = downtimeService;
+        _realtime = realtime;
         _dateTime = dateTime;
     }
 
@@ -231,6 +234,16 @@ public class MachineService : IMachineService
                 oldStatus,
                 request.Status,
                 activeWorkOrderId,
+                nowUtc,
+                cancellationToken);
+
+            await _realtime.BroadcastMachineStatusChangedAsync(
+                machine.Id,
+                machine.Code,
+                machine.ProductionLineId,
+                machine.ProductionLine.PlantId,
+                oldStatus,
+                request.Status,
                 nowUtc,
                 cancellationToken);
         }

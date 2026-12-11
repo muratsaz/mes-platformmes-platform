@@ -54,6 +54,56 @@ public class OeeService : IOeeService
             metrics);
     }
 
+    public async Task<IReadOnlyList<MachineOeeReportDto>> GetMachinesOeeBatchAsync(
+        DateTime? fromUtc = null,
+        DateTime? toUtc = null,
+        int? plantId = null,
+        int? productionLineId = null,
+        CancellationToken ct = default)
+    {
+        var (windowStart, windowEnd) = ResolveWindow(fromUtc, toUtc);
+
+        if (_currentUser.IsOperator && _currentUser.AssignedProductionLineId.HasValue)
+        {
+            var assignedLineId = _currentUser.AssignedProductionLineId.Value;
+
+            if (productionLineId.HasValue && productionLineId.Value != assignedLineId)
+            {
+                throw new ForbiddenException("Operatör yalnızca atandığı üretim hattındaki OEE raporlarına erişebilir.");
+            }
+
+            productionLineId = assignedLineId;
+        }
+
+        var machinesQuery = _context.Machines
+            .AsNoTracking()
+            .Include(m => m.ProductionLine)
+            .Where(m => !m.IsDeleted && m.IsActive);
+
+        if (plantId.HasValue)
+        {
+            machinesQuery = machinesQuery.Where(m => m.ProductionLine.PlantId == plantId.Value);
+        }
+
+        if (productionLineId.HasValue)
+        {
+            machinesQuery = machinesQuery.Where(m => m.ProductionLineId == productionLineId.Value);
+        }
+
+        var machines = await machinesQuery
+            .OrderBy(m => m.Code)
+            .ToListAsync(ct);
+
+        var (machineReports, _) = await CalculateMultiMachineOeeAsync(
+            machines,
+            lineNameOverride: null,
+            windowStart,
+            windowEnd,
+            ct);
+
+        return machineReports;
+    }
+
     public async Task<LineOeeReportDto> GetLineOeeAsync(
         int productionLineId,
         DateTime? fromUtc = null,

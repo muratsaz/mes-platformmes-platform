@@ -26,6 +26,13 @@ public interface IRealtimeNotificationService
         int plantId,
         CancellationToken cancellationToken = default);
 
+    Task BroadcastAlertUpdatedAsync(
+        object alertPayload,
+        int machineId,
+        int productionLineId,
+        int plantId,
+        CancellationToken cancellationToken = default);
+
     Task BroadcastDowntimeEventAsync(
         object downtimePayload,
         int machineId,

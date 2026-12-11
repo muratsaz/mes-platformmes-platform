@@ -215,6 +215,51 @@ public class AlertServiceTests
         alerts[0].ThresholdValue.Should().Be(15m);
     }
 
+    [Fact]
+    public async Task EvaluateTelemetryAsync_PlannedExtendedDowntime_DoesNotCreateExtendedDowntimeAlert()
+    {
+        await using var context = TestHelpers.CreateDbContext();
+        var seed = await TestHelpers.SeedBasicFactoryAsync(context);
+        var realtimeMock = new Mock<IRealtimeNotificationService>();
+        var dateTime = new FakeDateTimeProvider { UtcNow = new DateTime(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc) };
+        var service = new AlertService(context, realtimeMock.Object, FakeCurrentUserService.Admin(seed.AdminUser.Id), dateTime);
+
+        var nowUtc = dateTime.UtcNow;
+        // Machine1.MaxDowntimeAlertMinutes = 15; open PLANNED downtime started 30 minutes ago
+        context.DowntimeEvents.Add(new DowntimeEvent
+        {
+            MachineId = seed.Machine1.Id,
+            DowntimeReasonId = seed.PlannedReason.Id,
+            StartedAtUtc = nowUtc.AddMinutes(-30),
+            EndedAtUtc = null
+        });
+        await context.SaveChangesAsync();
+
+        var request = new TelemetryIngestRequest(
+            MachineId: seed.Machine1.Id,
+            Status: MachineStatus.Down,
+            Speed: 0m,
+            Temperature: 45m,
+            GoodCountDelta: 0,
+            ScrapCountDelta: 0);
+
+        var alerts = await service.EvaluateTelemetryAsync(
+            seed.Machine1,
+            MachineStatus.Down,
+            request,
+            nowUtc);
+
+        alerts.Should().BeEmpty();
+        realtimeMock.Verify(
+            r => r.BroadcastAlertAsync(
+                It.IsAny<object>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
     [Theory]
     [InlineData(AlertStatus.Active)]
     [InlineData(AlertStatus.Acknowledged)]
@@ -290,6 +335,15 @@ public class AlertServiceTests
         acked.AcknowledgedByUserId.Should().Be(seed.AdminUser.Id);
         acked.AcknowledgedAtUtc.Should().Be(dateTime.UtcNow);
 
+        realtimeMock.Verify(
+            r => r.BroadcastAlertUpdatedAsync(
+                It.IsAny<object>(),
+                seed.Machine1.Id,
+                seed.Line1.Id,
+                seed.Plant.Id,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
         // Acknowledged -> Acknowledged (invalid repeat)
         var repeatAck = () => service.AcknowledgeAsync(alert.Id);
         await repeatAck.Should().ThrowAsync<BusinessRuleException>();
@@ -300,6 +354,15 @@ public class AlertServiceTests
         resolved.Status.Should().Be(AlertStatus.Resolved);
         resolved.ResolvedByUserId.Should().Be(seed.AdminUser.Id);
         resolved.ResolvedAtUtc.Should().Be(dateTime.UtcNow);
+
+        realtimeMock.Verify(
+            r => r.BroadcastAlertUpdatedAsync(
+                It.IsAny<object>(),
+                seed.Machine1.Id,
+                seed.Line1.Id,
+                seed.Plant.Id,
+                It.IsAny<CancellationToken>()),
+            Times.Exactly(2));
 
         // Resolved -> Acknowledged (invalid)
         var ackAfterResolve = () => service.AcknowledgeAsync(alert.Id);
