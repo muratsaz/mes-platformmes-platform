@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using MesPlatform.API.Filters;
 using MesPlatform.API.Hubs;
 using MesPlatform.API.Logging;
@@ -15,6 +16,8 @@ using MesPlatform.Infrastructure.Persistence;
 using MesPlatform.Infrastructure.Persistence.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
@@ -133,6 +136,91 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        var httpContext = context.HttpContext;
+        httpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        httpContext.Response.ContentType = "application/problem+json";
+
+        var problemDetails = new ProblemDetails
+        {
+            Type = "https://tools.ietf.org/html/rfc6585#section-4",
+            Title = "Çok fazla istek gönderildi.",
+            Status = StatusCodes.Status429TooManyRequests,
+            Detail = "İstek limitini aştınız. Lütfen kısa süre sonra tekrar deneyin.",
+            Instance = httpContext.Request.Path
+        };
+        problemDetails.Extensions["correlationId"] =
+            httpContext.Items["CorrelationId"]?.ToString() ?? httpContext.TraceIdentifier;
+        problemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
+
+        var json = JsonSerializer.Serialize(problemDetails, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
+
+        await httpContext.Response.WriteAsync(json, cancellationToken);
+    };
+});
+
+builder.Services.AddOptions<RateLimiterOptions>()
+    .Configure<IConfiguration>((options, configuration) =>
+    {
+        var rateLimitingEnabled = configuration.GetValue("RateLimiting:Enabled", true);
+        var authPermitLimitPerMinute = Math.Max(1, configuration.GetValue("RateLimiting:AuthPermitLimitPerMinute", 15));
+        var globalPermitLimitPerMinute = Math.Max(1, configuration.GetValue("RateLimiting:GlobalPermitLimitPerMinute", 300));
+
+        options.AddPolicy("AuthRateLimit", httpContext =>
+        {
+            if (!rateLimitingEnabled)
+            {
+                return RateLimitPartition.GetNoLimiter("disabled");
+            }
+
+            var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            return RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: ip,
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = authPermitLimitPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                });
+        });
+
+        options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        {
+            if (!rateLimitingEnabled)
+            {
+                return RateLimitPartition.GetNoLimiter("disabled");
+            }
+
+            var path = httpContext.Request.Path;
+            if (path.Equals("/health", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/health/ready", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/telemetry/ingest", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/telemetry/ingest/batch", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWithSegments("/api/simulator", StringComparison.OrdinalIgnoreCase))
+            {
+                return RateLimitPartition.GetNoLimiter("bypass");
+            }
+
+            var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            return RateLimitPartition.GetFixedWindowLimiter(
+                partitionKey: ip,
+                factory: _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = globalPermitLimitPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                });
+        });
+    });
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -212,6 +300,7 @@ if (builder.Configuration.GetValue<bool>("EnableHttpsRedirection")
     app.UseHttpsRedirection();
 }
 app.UseCors("AllowFrontend");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -257,3 +346,5 @@ static Task WriteHealthCheckResponseAsync(HttpContext context, HealthReport repo
 
     return context.Response.WriteAsync(json);
 }
+
+public partial class Program { }

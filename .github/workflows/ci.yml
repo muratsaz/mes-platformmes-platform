@@ -10,7 +10,7 @@ on:
 
 jobs:
   backend-build-and-test:
-    name: Backend Build & Unit Tests (.NET 8)
+    name: Backend Build & Tests (Unit + Integration, .NET 8)
     runs-on: ubuntu-latest
 
     steps:
@@ -28,7 +28,7 @@ jobs:
       - name: Build solution (Release)
         run: dotnet build MesPlatform.sln --configuration Release --no-restore
 
-      - name: Run xUnit test suite
+      - name: Run xUnit test suites (Unit + Integration)
         run: dotnet test MesPlatform.sln --configuration Release --no-build --verbosity normal
 
   frontend-build:

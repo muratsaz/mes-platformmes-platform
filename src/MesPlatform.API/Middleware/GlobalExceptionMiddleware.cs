@@ -2,6 +2,8 @@ using System.Text.Json;
 using FluentValidation;
 using MesPlatform.Application.Common.Exceptions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 
 namespace MesPlatform.API.Middleware;
 
@@ -114,6 +116,12 @@ public sealed class GlobalExceptionMiddleware
                 "https://tools.ietf.org/html/rfc9110#section-15.5.4",
                 forbidden.Message),
 
+            DbUpdateException dbUpdate when TryMapUniqueConstraintViolation(dbUpdate, out var conflictDetail) => (
+                StatusCodes.Status409Conflict,
+                "Kayıt çakışması.",
+                "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                conflictDetail),
+
             _ => (
                 StatusCodes.Status500InternalServerError,
                 "Internal Server Error",
@@ -156,5 +164,30 @@ public sealed class GlobalExceptionMiddleware
 
         context.Response.StatusCode = statusCode;
         await context.Response.WriteAsync(JsonSerializer.Serialize(problemDetails, JsonOptions));
+    }
+
+    private static bool TryMapUniqueConstraintViolation(DbUpdateException exception, out string detail)
+    {
+        var inner = exception.InnerException;
+        var innerMessage = inner?.Message ?? string.Empty;
+
+        var isUniqueViolation =
+            inner is SqlException { Number: 2601 or 2627 }
+            || innerMessage.Contains("UNIQUE constraint failed", StringComparison.OrdinalIgnoreCase)
+            || innerMessage.Contains("Cannot insert duplicate key", StringComparison.OrdinalIgnoreCase)
+            || innerMessage.Contains("UX_", StringComparison.OrdinalIgnoreCase)
+            || innerMessage.Contains("IX_", StringComparison.OrdinalIgnoreCase);
+
+        if (!isUniqueViolation)
+        {
+            detail = string.Empty;
+            return false;
+        }
+
+        detail = innerMessage.Contains("UX_WorkOrders_MachineId_InProgress", StringComparison.OrdinalIgnoreCase)
+            ? "Bu makinede zaten aktif (InProgress) bir iş emri bulunmaktadır."
+            : "Aynı benzersiz değere sahip bir kayıt zaten mevcut.";
+
+        return true;
     }
 }
