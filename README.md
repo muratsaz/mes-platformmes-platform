@@ -5,7 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![SQL Server 2022](https://img.shields.io/badge/SQL%20Server-2022-CC2927?logo=microsoftsqlserver&logoColor=white)](https://www.microsoft.com/sql-server)
 [![SignalR](https://img.shields.io/badge/SignalR-Real--Time-10B981)](https://learn.microsoft.com/aspnet/core/signalr/)
-[![xUnit](https://img.shields.io/badge/xUnit-35%2F35%20Passing-16A34A)](https://xunit.net/)
+[![xUnit](https://img.shields.io/badge/xUnit-43%2F43%20Passing-16A34A)](https://xunit.net/)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 
 **MesPlatform**, endüstriyel üretim sahaları için **Clean Architecture**, **.NET 8**, **EF Core 8**, **SignalR**, **SQL Server 2022** ve **React + TypeScript** ile geliştirilmiş, gerçek zamanlı **MES (Manufacturing Execution System)** ve **SCADA** izleme platformudur.
@@ -23,13 +23,13 @@ Platform, gerçekçi bir **Kahramanmaraş Tekstil & Ambalaj** sanayi senaryosu �
 
 - **Strict Clean Architecture (.NET 8):** `Domain` katmanının sıfır dış bağımlılığı, `Application` (CQRS/Service & DTO sözleşmeleri), `Infrastructure` (EF Core 8, SQL Server, Serilog, Background Workers) ve `API` (REST + SignalR) arasında sıkı katman ayrımı.
 - **Güvenlik & Hat Bazlı Operatör RBAC:** JWT Bearer Access Token + veritabanında **SHA-256** özetli Refresh Token rotasyonu, `Admin`, `ProductionManager` ve `Operator` rolleri; operatörlerin yalnızca atandıkları üretim hattındaki makine ve duruş kayıtları üzerinde işlem yapabilmesi (Line-Scoped Authorization).
-- **SignalR ile `< 1 sn` Canlı Telemetri & Alarm Yayını:** `MesHub` üzerinden makine telemetrisi (hız, sıcaklık, üretim/fire sayaçları, durum), duruş açılış/kapanış ve kritik alarm bildirimlerinin anlık olarak SCADA arayüzüne aktarılması.
+- **SignalR ile `< 1 sn` Canlı Telemetri & Alarm Yayını:** `FactoryHub` (`/hubs/factory`) üzerinden makine telemetrisi (hız, sıcaklık, üretim/fire sayaçları, durum), duruş açılış/kapanış ve kritik alarm bildirimlerinin anlık olarak SCADA arayüzüne aktarılması.
 - **Saf Domain OEE Motoru (`OeeCalculator`):** Harici bağımlılığı olmayan saf domain servisi ile `Availability × Performance × Quality` hesabı, planlı/plansız duruş ayrımı, zaman penceresi kırpma (*interval clipping*), sıfıra bölme ve `[0, 1]` (`%100`) capping korumaları.
 - **Otomatik Duruş Durum Makinesi & `DowntimeEscalationWorker`:** Makine `Down` durumuna geçtiğinde otomatik `DowntimeEvent` başlatma, `Running` olduğunda kapatma ve eşik süresini (`MaxDowntimeAlertMinutes`) aşan uzun duruşlarda arka plan servisi ile otomatik eskalasyon alarmı üretme.
-- **Kurumsal Gözlemlenebilirlik & Hata Yönetimi:** Serilog yapısal loglama, hassas veri maskeleme (şifre, token, API anahtarı), uçtan uca `X-Correlation-Id` izleme ve standart **RFC 7807 `ProblemDetails`** hata yanıtları.
+- **Production Hardening & Gözlemlenebilirlik:** ASP.NET Core yerleşik Rate Limiting (`/api/auth/*` brute-force koruması + `429 ProblemDetails`), Serilog yapısal loglama + hassas veri maskeleme, uçtan uca `X-Correlation-Id` izleme, SQL unique index ihlallerinin `409 Conflict` haritalaması ve standart **RFC 7807 `ProblemDetails`** hata yanıtları.
 - **Güvenli CSV (Excel) Raporlama:** Vardiya, üretim özeti, duruş ve OEE raporlarının dışa aktarımı sırasında **CSV Formula-Injection (`=`, `+`, `-`, `@`) koruması** ve UTF-8 BOM desteği.
 - **Endüstriyel SCADA Arayüzü (React + TypeScript):** Schneider Electric / ABB tasarım çizgisinde yüksek kontrastlı **Yeşil & Beyaz** endüstriyel tasarım, Recharts ile canlı hız/sıcaklık/OEE trend grafikleri ve tek tıkla alarm onay/çözüm akışları.
-- **Kapsamlı Birim Testleri:** OEE motoru, duruş durum makinesi, zaman penceresi kırpma, CSV güvenlik sanitizasyonu ve iş kurallarını doğrulayan **35/35 geçen xUnit** birim testi.
+- **Kapsamlı Otomatik Testler (Unit + Integration):** OEE motoru, duruş durum makinesi, alarm eskalasyonu, JWT rotasyonu, hat bazlı RBAC, CSV dışa aktarım ve Rate Limiting kurallarını doğrulayan **43/43 geçen xUnit** testi (`35 Unit + 8 WebApplicationFactory Integration`).
 
 ---
 
@@ -41,7 +41,7 @@ flowchart LR
     API["MesPlatform.API (.NET 8)<br/>Telemetry / OEE / Downtime / Alert / Cache"]
     WORKER["DowntimeEscalationWorker<br/>(BackgroundService)"]
     DB[("SQL Server 2022<br/>EF Core 8 + Indexed Telemetry")]
-    HUB["SignalR Hub (/hubs/mes)<br/>WebSocket Real-Time Stream"]
+    HUB["SignalR Hub (/hubs/factory)<br/>WebSocket Real-Time Stream"]
     WEB["Nginx + React SCADA UI<br/>(MesPlatform.Web)"]
 
     SIM -->|"HTTP POST /api/telemetry/ingest<br/>(X-Simulator-Api-Key)"| API
