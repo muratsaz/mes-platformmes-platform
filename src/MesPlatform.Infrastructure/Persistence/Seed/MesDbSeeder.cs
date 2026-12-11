@@ -22,16 +22,16 @@ public static class MesDbSeeder
                 new()
                 {
                     Code = "PLT-TEX",
-                    Name = "Gaziantep Tekstil Tesisi",
-                    Location = "Gaziantep 4. OSB, Türkiye",
+                    Name = "Kahramanmaraş Tekstil Tesisi",
+                    Location = "Kahramanmaraş OSB, Türkiye",
                     Description = "Entegre dokuma ve iplik eğirme üretim tesisi.",
                     IsActive = true
                 },
                 new()
                 {
                     Code = "PLT-PKG",
-                    Name = "Gaziantep Ambalaj Üretim Tesisi",
-                    Location = "Gaziantep 5. OSB, Türkiye",
+                    Name = "Kahramanmaraş Ambalaj Üretim Tesisi",
+                    Location = "Kahramanmaraş Tomsuklu OSB, Türkiye",
                     Description = "Esnek ambalaj filmi ekstrüzyon ve dilme üretim tesisi.",
                     IsActive = true
                 }
@@ -40,6 +40,41 @@ public static class MesDbSeeder
             await context.Plants.AddRangeAsync(plants, cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
             logger?.LogInformation("Seeded {Count} plants.", plants.Count);
+        }
+        else
+        {
+            var legacyPlants = (await context.Plants.ToListAsync(cancellationToken))
+                .Where(p =>
+                    p.Name.Contains("Gaziantep", StringComparison.OrdinalIgnoreCase) ||
+                    p.Location.Contains("Gaziantep", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (legacyPlants.Count > 0)
+            {
+                foreach (var plant in legacyPlants)
+                {
+                    if (string.Equals(plant.Code, "PLT-TEX", StringComparison.OrdinalIgnoreCase) ||
+                        plant.Name.Contains("Tekstil", StringComparison.OrdinalIgnoreCase))
+                    {
+                        plant.Name = "Kahramanmaraş Tekstil Tesisi";
+                        plant.Location = "Kahramanmaraş OSB, Türkiye";
+                    }
+                    else if (string.Equals(plant.Code, "PLT-PKG", StringComparison.OrdinalIgnoreCase) ||
+                             plant.Name.Contains("Ambalaj", StringComparison.OrdinalIgnoreCase))
+                    {
+                        plant.Name = "Kahramanmaraş Ambalaj Üretim Tesisi";
+                        plant.Location = "Kahramanmaraş Tomsuklu OSB, Türkiye";
+                    }
+                    else
+                    {
+                        plant.Name = plant.Name.Replace("Gaziantep", "Kahramanmaraş", StringComparison.OrdinalIgnoreCase);
+                        plant.Location = plant.Location.Replace("Gaziantep", "Kahramanmaraş", StringComparison.OrdinalIgnoreCase);
+                    }
+                }
+
+                await context.SaveChangesAsync(cancellationToken);
+                logger?.LogInformation("Updated {Count} legacy plant record(s) from Gaziantep to Kahramanmaraş.", legacyPlants.Count);
+            }
         }
 
         var plantsByCode = await context.Plants
