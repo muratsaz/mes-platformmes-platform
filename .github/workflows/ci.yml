@@ -1,0 +1,78 @@
+name: MesPlatform CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  backend-build-and-test:
+    name: Backend Build & Unit Tests (.NET 8)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore NuGet dependencies
+        run: dotnet restore MesPlatform.sln
+
+      - name: Build solution (Release)
+        run: dotnet build MesPlatform.sln --configuration Release --no-restore
+
+      - name: Run xUnit test suite
+        run: dotnet test MesPlatform.sln --configuration Release --no-build --verbosity normal
+
+  frontend-build:
+    name: Frontend Build (React + Vite)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'src/MesPlatform.Web/package-lock.json'
+
+      - name: Install frontend dependencies
+        working-directory: src/MesPlatform.Web
+        run: npm ci
+
+      - name: Build production bundle
+        working-directory: src/MesPlatform.Web
+        run: npm run build
+
+  docker-verify:
+    name: Docker Compose & Image Build Verification
+    runs-on: ubuntu-latest
+    needs:
+      - backend-build-and-test
+      - frontend-build
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose configuration
+        run: docker compose config --quiet
+
+      - name: Build MesPlatform.API Docker image
+        run: docker build -f src/MesPlatform.API/Dockerfile -t mesplatform-api:ci .
+
+      - name: Build MesPlatform.Simulator Docker image
+        run: docker build -f src/MesPlatform.Simulator/Dockerfile -t mesplatform-simulator:ci .
+
+      - name: Build MesPlatform.Web Docker image
+        run: docker build -f src/MesPlatform.Web/Dockerfile -t mesplatform-web:ci src/MesPlatform.Web

@@ -1,0 +1,12 @@
+**/bin
+**/obj
+**/node_modules
+**/dist
+.git
+.gitignore
+.vs
+.vscode
+logs
+*.log
+.env
+tests
