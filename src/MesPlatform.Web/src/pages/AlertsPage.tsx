@@ -437,21 +437,22 @@ export function AlertsPage() {
                   </td>
                 </tr>
               ) : (
-                filteredAlerts.map((alert) => {
+                filteredAlerts.map((alert, idx) => {
                   const isAckBusy =
                     busyAction?.id === alert.id && busyAction.type === 'ack';
                   const isResolveBusy =
                     busyAction?.id === alert.id && busyAction.type === 'resolve';
                   const isRowBusy = busyAction?.id === alert.id;
+                  const isZebraDark = idx % 2 === 1;
+                  const isActiveCritical =
+                    alert.status === 'Active' && alert.severity === 'Critical';
 
                   return (
                     <tr
                       key={alert.id}
-                      className={`transition hover:bg-[#F4F7F5]/80 ${
-                        alert.status === 'Active' && alert.severity === 'Critical'
-                          ? 'bg-red-50/35'
-                          : ''
-                      }`}
+                      className={`transition-colors hover:bg-[#DCE7DF]/70 ${
+                        isZebraDark ? 'bg-[#E8EFEA]' : 'bg-white'
+                      } ${isActiveCritical ? 'border-l-4 border-l-red-500' : 'border-l-4 border-l-transparent'}`}
                     >
                       {/* Severity */}
                       <td className="px-4 py-3">
