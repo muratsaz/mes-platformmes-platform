@@ -689,7 +689,10 @@ export function ReportsPage() {
                   {lineOee.machines.map((item) => {
                     const m = item.metrics;
                     return (
-                      <tr key={item.machineId} className="transition hover:bg-[#F4F7F5]/80">
+                      <tr
+                        key={item.machineId}
+                        className="odd:bg-white even:bg-[#EBF2EE] hover:bg-emerald-50/80 transition-colors"
+                      >
                         <td className="px-4 py-3">
                           <Link
                             to={`/machines/${item.machineId}`}

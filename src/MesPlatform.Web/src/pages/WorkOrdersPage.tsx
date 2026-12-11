@@ -493,18 +493,18 @@ export function WorkOrdersPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1060px] text-left text-xs">
+            <table className="w-full table-auto text-left text-xs">
               <thead>
                 <tr className="border-b border-[#E2E8E5] bg-[#F8FAF9] text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="px-4 py-3">İş Emri No</th>
-                  <th className="px-4 py-3">Makine</th>
-                  <th className="px-4 py-3">Ürün</th>
-                  <th className="px-4 py-3">Vardiya</th>
-                  <th className="px-4 py-3 text-right">Hedef / Üretilen / Fire</th>
-                  <th className="px-4 py-3">İlerleme</th>
-                  <th className="px-4 py-3">Planlanan Tarihler</th>
-                  <th className="px-4 py-3">Durum</th>
-                  <th className="px-4 py-3 text-right">Aksiyonlar</th>
+                  <th className="px-2.5 py-2.5">İş Emri No</th>
+                  <th className="px-2.5 py-2.5">Makine</th>
+                  <th className="px-2.5 py-2.5">Ürün</th>
+                  <th className="px-2.5 py-2.5">Vardiya</th>
+                  <th className="px-2.5 py-2.5 text-right">Hedef / Üretilen / Fire</th>
+                  <th className="px-2.5 py-2.5">İlerleme</th>
+                  <th className="px-2.5 py-2.5">Planlanan Tarihler</th>
+                  <th className="px-2.5 py-2.5">Durum</th>
+                  <th className="px-2.5 py-2.5 text-right">Aksiyonlar</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8E5]">
@@ -514,36 +514,49 @@ export function WorkOrdersPage() {
                   const isRowBusy = pendingStatusId === wo.id;
 
                   return (
-                    <tr key={wo.id} className="transition hover:bg-[#F4F7F5]/80">
-                      <td className="px-4 py-3 font-mono font-bold text-slate-900">
+                    <tr
+                      key={wo.id}
+                      className="odd:bg-white even:bg-[#EBF2EE] hover:bg-emerald-50/80 transition-colors"
+                    >
+                      <td className="px-2.5 py-2.5 whitespace-nowrap font-mono font-bold text-slate-900">
                         {wo.orderNumber}
                       </td>
 
-                      <td className="px-4 py-3">
+                      <td className="px-2.5 py-2.5">
                         <Link
                           to={`/machines/${wo.machineId}`}
-                          className="group inline-flex items-center gap-1.5 text-slate-700 hover:text-[#047857]"
+                          className="group inline-flex flex-col text-slate-700 hover:text-[#047857]"
                         >
-                          <span className="font-mono text-[11px] font-bold text-[#047857]">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] font-bold text-[#047857]">
                             {wo.machineCode}
+                            <ExternalLink className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
                           </span>
-                          <span className="text-slate-700 group-hover:text-[#065F46]">
+                          <span
+                            title={wo.machineName}
+                            className="max-w-[130px] truncate text-[11px] text-slate-600 group-hover:text-[#065F46]"
+                          >
                             {wo.machineName}
                           </span>
-                          <ExternalLink className="h-3 w-3 opacity-0 transition group-hover:opacity-100" />
                         </Link>
                       </td>
 
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">{wo.productName}</div>
+                      <td className="px-2.5 py-2.5">
+                        <div
+                          title={wo.productName}
+                          className="max-w-[160px] truncate font-semibold text-slate-900"
+                        >
+                          {wo.productName}
+                        </div>
                         <div className="font-mono text-[11px] text-slate-500">
                           {wo.productCode}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3 text-slate-700">{wo.shiftName ?? '—'}</td>
+                      <td className="px-2.5 py-2.5 whitespace-nowrap text-slate-700">
+                        {wo.shiftName ?? '—'}
+                      </td>
 
-                      <td className="px-4 py-3 text-right font-mono tabular-nums">
+                      <td className="px-2.5 py-2.5 whitespace-nowrap text-right font-mono tabular-nums">
                         <span className="text-slate-700">
                           {wo.targetQuantity.toLocaleString('tr-TR')}
                         </span>
@@ -563,8 +576,8 @@ export function WorkOrdersPage() {
                         </span>
                       </td>
 
-                      <td className="px-4 py-3">
-                        <div className="flex w-32 items-center gap-2">
+                      <td className="px-2.5 py-2.5">
+                        <div className="flex w-24 items-center gap-1.5">
                           <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                             <div
                               className={`h-full rounded-full transition-all ${
@@ -575,30 +588,30 @@ export function WorkOrdersPage() {
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="w-9 text-right font-mono text-[11px] font-semibold tabular-nums text-slate-700">
+                          <span className="w-8 text-right font-mono text-[11px] font-semibold tabular-nums text-slate-700">
                             %{pct}
                           </span>
                         </div>
                       </td>
 
-                      <td className="px-4 py-3 font-mono text-[11px] tabular-nums text-slate-600">
+                      <td className="px-2.5 py-2.5 whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-600">
                         <div>{formatDateTimeShort(wo.plannedStartUtc)}</div>
                         <div className="text-slate-400">
                           {formatDateTimeShort(wo.plannedEndUtc)}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3">
+                      <td className="px-2.5 py-2.5">
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
+                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}
                         >
                           <span className={`h-1.5 w-1.5 rounded-full ${badge.dotClassName}`} />
                           {badge.label}
                         </span>
                       </td>
 
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="px-2.5 py-2.5">
+                        <div className="flex items-center justify-end gap-1">
                           {wo.status === 'Planned' && (
                             <>
                               <button
@@ -607,7 +620,7 @@ export function WorkOrdersPage() {
                                 onClick={() =>
                                   statusMutation.mutate({ id: wo.id, status: 'InProgress' })
                                 }
-                                className="inline-flex items-center gap-1 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#065F46] transition hover:bg-emerald-100 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-1 text-[11px] font-semibold text-[#065F46] transition hover:bg-emerald-100 disabled:opacity-50"
                               >
                                 <Play className="h-3 w-3" />
                                 Başlat
@@ -618,7 +631,7 @@ export function WorkOrdersPage() {
                                 onClick={() =>
                                   statusMutation.mutate({ id: wo.id, status: 'Cancelled' })
                                 }
-                                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
                               >
                                 <XCircle className="h-3 w-3" />
                                 İptal
@@ -634,7 +647,7 @@ export function WorkOrdersPage() {
                                 onClick={() =>
                                   statusMutation.mutate({ id: wo.id, status: 'Completed' })
                                 }
-                                className="inline-flex items-center gap-1 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#065F46] transition hover:bg-emerald-100 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[#A7F3D0] bg-[#ECFDF5] px-2 py-1 text-[11px] font-semibold text-[#065F46] transition hover:bg-emerald-100 disabled:opacity-50"
                               >
                                 <CheckCircle2 className="h-3 w-3" />
                                 Tamamla
@@ -645,7 +658,7 @@ export function WorkOrdersPage() {
                                 onClick={() =>
                                   statusMutation.mutate({ id: wo.id, status: 'Cancelled' })
                                 }
-                                className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
                               >
                                 <XCircle className="h-3 w-3" />
                                 İptal
@@ -658,7 +671,7 @@ export function WorkOrdersPage() {
                               type="button"
                               onClick={() => setDeletingOrder(wo)}
                               title="İş Emrini Sil"
-                              className="rounded-md border border-[#E2E8E5] bg-white p-1.5 text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                              className="rounded-md border border-[#E2E8E5] bg-white px-2 py-1 whitespace-nowrap text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>

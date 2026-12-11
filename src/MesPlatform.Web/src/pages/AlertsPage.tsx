@@ -447,10 +447,10 @@ export function AlertsPage() {
                   return (
                     <tr
                       key={alert.id}
-                      className={`transition hover:bg-[#F4F7F5]/80 ${
+                      className={`odd:bg-white even:bg-[#EBF2EE] hover:bg-emerald-50/80 transition-colors border-l-[3px] ${
                         alert.status === 'Active' && alert.severity === 'Critical'
-                          ? 'bg-red-50/35'
-                          : ''
+                          ? 'border-l-red-500'
+                          : 'border-l-transparent'
                       }`}
                     >
                       {/* Severity */}

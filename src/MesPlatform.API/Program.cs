@@ -299,6 +299,7 @@ if (builder.Configuration.GetValue<bool>("EnableHttpsRedirection")
 {
     app.UseHttpsRedirection();
 }
+app.UseRouting();
 app.UseCors("AllowFrontend");
 app.UseRateLimiter();
 app.UseAuthentication();
